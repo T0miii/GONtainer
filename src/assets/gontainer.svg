@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>GONtainer</title>
+  <path fill="#080808" stroke="#cbcbd0" stroke-width="2" stroke-linejoin="round" d="M5 11l13 9L15 3l14 14L34 1l7 17L54 6l-4 17 10-5-7 20-21 10L11 37z"/>
+  <path fill="#37945c" d="m11 37 21 9 21-9v13L32 62 11 50z"/>
+  <path fill="#ffa653" d="m11 34 21 10 21-10v5l-19 9v12l-2 2-2-2V48l-19-9z"/>
+</svg>

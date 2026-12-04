@@ -1,0 +1,130 @@
+# GONtainer
+
+GONtainer is a self-hostable browser sandbox for Vue 3 and TypeScript. Opening the playground creates a fresh Vue project, builds it, and mounts the app in an opaque-origin preview. Open **Files** to edit `index.html`, `src/main.ts`, `src/App.vue`, `package.json`, `tsconfig.json`, or `vite.config.ts`.
+
+In the browser, GONtainer follows the local TypeScript entry in the HTML, resolves imports from the mounted project, and compiles Vue components. The same starter files form a conventional Vite project that you can run outside the playground with `npm install` and `npm run dev`. Vite configuration applies when running that project with Vite. GONtainer uses its own in-browser compiler and package installer.
+
+## Run locally
+
+Use Node.js 22.12 or newer and npm. From the repository root, install the locked dependencies and start Vite.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the Local URL printed by Vite. After installation, `npm run dev` is the only startup command. To test the production bundle locally, run `npm run build` followed by `npm run preview`.
+
+## Embed in another application
+
+The [text input documentation demo](./docs/) shows a live Vue component and its highlighted source. Its **Playground** tab starts an independent GONtainer project with the same component in `/src/App.vue`. Switching back to **Code** keeps the editing session open. A new page load starts from the published example. Visit `/docs/` on the running demo or follow **Component docs** in the playground.
+
+Run `npm run build` and serve the **entire** `dist/` directory as static files, for example at `/gontainer/` on your site's origin. The full editor, terminal, and preview can be embedded in any HTML page.
+
+```html
+<iframe src="/gontainer/" title="Vue playground"
+        style="width: 100%; height: 800px; border: 0"></iframe>
+```
+
+For your own editor or UI, import the browser SDK from the same directory. Each call creates an independent filesystem and package store. Build again after changing a file. Replace the preview only after a successful build to preserve the running app on compilation errors.
+
+```html
+<div id="preview"></div>
+<script type="module">
+  import { createVueSandbox, createPreviewFrame } from '/gontainer/gontainer.js'
+
+  const project = createVueSandbox()
+  const result = project.run('build')
+  if (result.ok) {
+    document.querySelector('#preview').replaceChildren(createPreviewFrame(result.preview.srcdoc))
+  } else {
+    console.table(result.diagnostics)
+  }
+</script>
+```
+
+`createVueSandbox(files)` also accepts a custom path-to-source object. `createProject()` returns the default files, and `project.fs.listFiles()` lists the mounted paths. The preview helper creates an iframe with `sandbox="allow-scripts"`. Keep guest code in that iframe. Applications using CSP must allow the sandbox’s inline bootstrap, import map, and data modules in the preview context. The iframe limits origin privileges, while CPU and memory usage depend on the browser.
+
+## Create and use a component
+
+1. Click **+ New file**, enter a name such as `CounterCard`, and click **Create**. With **Add to App.vue** checked, the editor imports the component, registers it when using the Options API, and adds `<CounterCard />` to the app template.
+2. Edit the new file and click **Run**. Click a filename tab to switch between the component and `App.vue`. When the tabs exceed the editor width, choose a file from the **Files** dropdown. Edits stay in memory while the page is open.
+3. To place the component yourself, uncheck **Add to App.vue** when creating it. In any parent component, use a default import such as `import CounterCard from './CounterCard.vue'`, and use its tag in the template. With a regular script, also register it with `components: { CounterCard }`. Child components can import other local components the same way.
+
+The editor uses VS Code’s Dark+ syntax colors for Vue templates, embedded scripts and styles, and standalone TypeScript. To create a TypeScript module, enter a filename such as `utils.ts` in **+ New file**. Import its exports using an explicit path such as `import { message } from './utils.ts'`. The highlighting grammars are bundled locally.
+
+## Use script setup
+
+The starter `App.vue` and every new component use `<script setup lang="ts">`. Run transpiles TypeScript in the browser and skips project-wide type checking. Top-level bindings and imported components are available directly in the template.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const count = ref<number>(0)
+</script>
+
+<template>
+  <button @click="count++">Count is {{ count }}</button>
+</template>
+```
+
+## Install a package in the playground
+
+In the **Terminal** below the editor, enter `npm install dayjs` (or `npm i dayjs`). Wait for **Ready to import**, then use the package in any component. For example, paste this into a new component and click **Run**.
+
+```vue
+<template><p>{{ date }}</p></template>
+
+<script>
+import dayjs from 'dayjs'
+
+export default {
+  data() {
+    return { date: dayjs('2026-03-08').format('MMMM D, YYYY') }
+  },
+}
+</script>
+```
+
+A successful install records the resolved version in the project’s `package.json`. The installer fetches browser-ready modules and their statically discoverable JavaScript dependencies during installation. Package code runs inside the existing sandboxed preview. Subsequent builds reuse the modules in memory, including after disconnecting. Reloading the playground resets the project and its packages. Package conversion is provided by [jsDelivr’s ESM service](https://www.jsdelivr.com/?docs=esm).
+
+Use `npm install name@version` to select a version, `npm ls` to list installed packages, and `build` or `npm run build` to update the preview. The terminal also supports `help`, `clear` and Up/Down command history. Import packages by their installed root name. Packages requiring native Node modules, install scripts, computed module paths or additional network assets are outside this browser runtime’s scope.
+
+## Runtime choice
+
+TypeScript keeps the in-memory file map, calls to Vue’s JavaScript compiler and construction of the iframe document in one browser toolchain. Rust compiled to WebAssembly could manage the file map, but invoking Vue and returning the preview would still cross a JavaScript bridge and a fresh checkout would need a Wasm build step. The main cost of this implementation is downloading the bundled compiler up front so every subsequent Run works offline.
+
+## Runtime API
+
+Import `boot` from `src/runtime/index.ts` in a browser app built with Vite. Each call creates an independent filesystem. The synchronous `mount` replaces its contents, `readFile` reads a path or throws if it is missing, and `writeFile` creates or replaces a file. Each build reads the entry file and follows its static imports through the mounted filesystem. Await `container.install('dayjs')` to install a package before building, and call `container.listPackages()` for the installed versions.
+
+```ts
+import { boot } from './runtime'
+import starter from './starter'
+
+const container = boot()
+const path = '/src/App.vue'
+container.mount({ [path]: starter })
+const source = container.fs.readFile(path)
+container.fs.writeFile(path, source.replace('Hello from the container', 'My component'))
+
+const result = container.run('build')
+if (result.ok) {
+  const iframe = document.createElement('iframe')
+  iframe.setAttribute('sandbox', 'allow-scripts')
+  iframe.srcdoc = result.preview.srcdoc
+  document.body.append(iframe)
+} else {
+  console.table(result.diagnostics)
+}
+```
+
+The supported component has an inline template, a JavaScript or TypeScript `<script setup>` or regular script with `export default`, and optional plain CSS. The preview document embeds the compiled template, component script, CSS and Vue runtime using data URLs. Component code executes inside the iframe, whose sandbox grants scripts an opaque origin. Build diagnostics include the filename and compiler message, plus a location when available. They cover compilation errors. Exceptions thrown after the component starts executing belong to the preview.
+
+## Try the recovery flow
+
+1. Click **Run**, then click the counter under “Hello from the container”.
+2. Change the heading in the editor and click **Run**. The new preview starts with a fresh counter, and the host keeps its build history.
+3. Increment the counter, delete the closing `</h1>` and run again. The log identifies the missing end tag in `/src/App.vue`. The previous heading and count stay visible.
+4. Restore the tag and run again. The log records a successful build and the repaired component appears. To try the same sequence offline, stop the local server after loading the production page and keep the tab open.
