@@ -11,6 +11,8 @@
   <a href="#configure-the-playground-layout">Workspace controls</a> ·
   <a href="#runtime-api">Use the SDK</a> ·
   <a href="#run-locally">Run locally</a> ·
+  <a href="./CHANGELOG.md">Changelog</a> ·
+  <a href="https://github.com/T0miii/GONtainer/releases">Releases</a> ·
   <a href="https://www.npmjs.com/package/gontainer">npm</a>
 </p>
 
@@ -190,11 +192,15 @@ The supported component has an inline template, a JavaScript or TypeScript `<scr
 3. Increment the counter, delete the closing `</h1>` and run again. The log identifies the missing end tag in `/src/App.vue`. The previous heading and count stay visible.
 4. Restore the tag and run again. The log records a successful build and the repaired component appears. To try the same sequence offline, stop the local server after loading the production page and keep the tab open.
 
-## Publish to npm from GitHub
+## Releases and registries
 
-Releases are manual. The workflow publishes the version in `package.json` to the public npm registry with the `latest` tag.
+Install `gontainer` from npm with `npm install gontainer`. The same build is available to repository collaborators as `@t0miii/gontainer` on GitHub Packages. To use that registry, add `@t0miii:registry=https://npm.pkg.github.com` to your consuming project's `.npmrc`, authenticate with a GitHub token that has `read:packages`, then run `npm install @t0miii/gontainer`. Use the scoped name in imports and in the `node_modules` copy path above when installing from GitHub.
 
-1. Once `.github/workflows/publish.yml` is on `master`, sign in as a maintainer of `gontainer` and open the package’s **Settings → Trusted publishing** on npm. Select **GitHub Actions**, enter owner `T0miii`, repository `GONtainer`, and workflow filename `publish.yml`. Leave the environment name blank and enable **Allow npm publish**. The workflow authenticates with a short-lived GitHub OIDC token. [npm trusted publishing guide](https://docs.npmjs.com/trusted-publishers/)
-2. Check that `package.json` and `package-lock.json` on `master` contain the intended, unpublished version. For subsequent releases, run `npm version patch --no-git-tag-version` (or use `minor` or `major`), then commit and push both files.
-3. In the repository’s **Actions** tab, choose **Publish to npm → Run workflow**, select `master`, and click **Run workflow**. The job installs locked dependencies, builds the playground and SDK, and publishes the resulting archive.
-4. After npm finishes processing, run `npm view gontainer@latest version` to verify the released version.
+Each [GitHub Release](https://github.com/T0miii/GONtainer/releases) has a version tag, notes from the [changelog](./CHANGELOG.md), both installable archives, and `SHA256SUMS`. To check downloaded archives, place all three files in one directory and run `sha256sum --check SHA256SUMS`.
+
+### Publish a version
+
+1. For the first release, configure the npm package’s **Settings → Trusted publishing → GitHub Actions** with owner `T0miii`, repository `GONtainer` and workflow `publish.yml`. Leave the environment blank and enable **Allow npm publish**. GitHub Packages uses the workflow's repository token. [npm trusted publishing guide](https://docs.npmjs.com/trusted-publishers/)
+2. Run `npm version patch --no-git-tag-version` (or use `minor` or `major`), add a `## x.y.z` entry to `CHANGELOG.md`, and push the manifest, lockfile, and changelog to `master`.
+3. Open [Release GONtainer](https://github.com/T0miii/GONtainer/actions/workflows/publish.yml), choose **Run workflow** on `master`, and follow the npm and GitHub jobs. Both use archives from one build. The GitHub job creates the scoped package and tagged release independently of npm approval.
+4. Check `npm view gontainer@latest version` and the repository’s **Releases** and **Packages** sections. If one destination failed, fix its configuration and choose **Re-run failed jobs** on the original run to reuse the same build. The publish steps check the checksum of any existing package version before accepting it as complete.

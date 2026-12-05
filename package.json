@@ -15,7 +15,7 @@
       "import": "./dist/gontainer.js"
     }
   },
-  "files": ["dist", "src/assets/gontainer.svg", "docs/images/playground.jpg"],
+  "files": ["CHANGELOG.md", "dist", "src/assets/gontainer.svg", "docs/images/playground.jpg"],
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },
