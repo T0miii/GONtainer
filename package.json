@@ -1,6 +1,6 @@
 {
   "name": "gontainer",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "An embeddable browser sandbox for Vue and TypeScript",
   "repository": {
@@ -15,7 +15,12 @@
       "import": "./dist/gontainer.js"
     }
   },
-  "files": ["CHANGELOG.md", "dist", "src/assets/gontainer.svg", "docs/images/playground.jpg"],
+  "files": [
+    "CHANGELOG.md",
+    "dist",
+    "src/assets/gontainer.svg",
+    "docs/images/playground.jpg"
+  ],
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },

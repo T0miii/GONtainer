@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Ship the changelog with the SDK so installed packages include their release history.
+- Distribute the same playground build on npm and GitHub Packages. Each tagged GitHub Release includes both archives and their SHA-256 checksums.
+
 ## 0.2.0
 
 - Drag the divider to resize the source editor and preview. Focus it and use the arrow keys to resize with the keyboard, including when the panes stack on narrow screens.

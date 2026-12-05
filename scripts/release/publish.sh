@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-archive=${1:?Pass a package archive}
+archive=$(realpath "${1:?Pass a package archive}")
 registry=${2:?Pass an npm registry URL}
 spec=$(tar -xOzf "$archive" package/package.json | node -pe 'const p = JSON.parse(require("fs").readFileSync(0)); `${p.name}@${p.version}`')
 metadata=$(mktemp)
@@ -12,7 +12,8 @@ if npm view "$spec" dist --json --registry "$registry" > "$metadata"; then
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 const archive = readFileSync(process.argv[2])
-const dist = JSON.parse(readFileSync(process.argv[3]))
+const result = JSON.parse(readFileSync(process.argv[3]))
+const dist = Array.isArray(result) ? result[0] : result
 const matches = dist.integrity
   ? dist.integrity === `sha512-${createHash('sha512').update(archive).digest('base64')}`
   : dist.shasum === createHash('sha1').update(archive).digest('hex')
