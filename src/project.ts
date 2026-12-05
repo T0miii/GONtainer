@@ -9,7 +9,7 @@ export function createProject(): Record<string, string> {
     version: '0.0.0',
     type: 'module',
     scripts: { dev: 'vite', build: 'vite build', preview: 'vite preview' },
-    dependencies: { vue: manifest.dependencies.vue },
+    dependencies: { vue: manifest.devDependencies.vue },
     devDependencies: {
       vite: manifest.devDependencies.vite,
       '@vitejs/plugin-vue': manifest.devDependencies['@vitejs/plugin-vue'],

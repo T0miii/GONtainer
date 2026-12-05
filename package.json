@@ -1,25 +1,33 @@
 {
-  "name": "gontainer-browser-playground",
+  "name": "gontainer",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
+  "description": "An embeddable browser sandbox for Vue and TypeScript",
+  "main": "./dist/gontainer.js",
+  "types": "./dist/types/sandbox.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/sandbox.d.ts",
+      "import": "./dist/gontainer.js"
+    }
+  },
+  "files": ["dist", "src/assets/gontainer.svg", "docs/images/playground.jpg"],
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc --noEmit && vite build",
+    "build": "vue-tsc --noEmit && vite build && tsc -p tsconfig.sdk.json",
+    "prepack": "npm run build",
     "preview": "vite preview"
-  },
-  "dependencies": {
-    "shiki": "4.6.0",
-    "sucrase": "3.35.1",
-    "vue": "3.5.44"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "6.0.10",
+    "shiki": "4.6.0",
+    "sucrase": "3.35.1",
     "typescript": "5.9.3",
     "vite": "8.3.5",
+    "vue": "3.5.44",
     "vue-tsc": "3.3.14"
   }
 }

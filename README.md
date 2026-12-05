@@ -1,8 +1,61 @@
-# GONtainer
+<p align="center">
+  <img src="./src/assets/gontainer.svg" width="80" height="80" alt="GONtainer’s black-haired box logo">
+</p>
 
-GONtainer is a self-hostable browser sandbox for Vue 3 and TypeScript. Opening the playground creates a fresh Vue project, builds it, and mounts the app in an opaque-origin preview. Open **Files** to edit `index.html`, `src/main.ts`, `src/App.vue`, `package.json`, `tsconfig.json`, or `vite.config.ts`.
+<h1 align="center">GONtainer</h1>
 
-In the browser, GONtainer follows the local TypeScript entry in the HTML, resolves imports from the mounted project, and compiles Vue components. The same starter files form a conventional Vite project that you can run outside the playground with `npm install` and `npm run dev`. Vite configuration applies when running that project with Vite. GONtainer uses its own in-browser compiler and package installer.
+<p align="center">An embeddable Vue 3 and TypeScript playground that runs entirely in the browser.</p>
+
+<p align="center">
+  <a href="#open-the-full-editor-in-your-vue-app">Embed the editor</a> ·
+  <a href="#runtime-api">Use the SDK</a> ·
+  <a href="#run-locally">Run locally</a> ·
+  <a href="https://www.npmjs.com/package/gontainer">npm</a>
+</p>
+
+![GONtainer showing App.vue beside its live text input. Entering “Gon” updates the character count to 3 / 32. The terminal and build log are visible below.](./docs/images/playground.jpg)
+
+Give readers a working copy of the Vue example they’re reading. They can open `App.vue`, change a value, and click **Run** to see it in the preview. If an edit breaks the template, the build log points to the error and the last working preview stays on screen.
+
+Each playground opens with its own in-memory project. The browser compiler follows the TypeScript entry in `index.html` and resolves imports from the project’s files. The same starter files also run with Vite outside the playground using `npm install` and `npm run dev`. Vite configuration applies when running that project with Vite.
+
+## Install GONtainer in another app
+
+Install the browser SDK and the prebuilt playground in your host app.
+
+```sh
+npm install gontainer
+```
+
+For local development, run `npm ci` and `npm pack` in the GONtainer checkout and install the generated `.tgz` by path in your host app.
+
+### Open the full editor in your Vue app
+
+From the root of your Vite app, copy the installed playground into its static assets. Repeat this step after upgrading GONtainer.
+
+```sh
+mkdir -p public/gontainer
+cp -R node_modules/gontainer/dist/. public/gontainer/
+```
+
+Use this as the host’s `App.vue` to open the source editor, Run button, terminal, build log, and live preview together. The URL follows the host’s Vite base path, including when deployed in a subdirectory.
+
+```vue
+<script setup lang="ts">
+const playgroundUrl = import.meta.env.BASE_URL + 'gontainer/index.html'
+</script>
+
+<template>
+  <iframe class="playground" :src="playgroundUrl" title="GONtainer playground"></iframe>
+</template>
+
+<style>
+body { margin: 0; }
+.playground { display: block; width: 100%; height: 100dvh; border: 0; }
+</style>
+```
+
+Run the host app with `npm run dev`. To supply your own editor and build controls, import the typed SDK from `gontainer`. Its `createPreviewFrame()` helper renders the compiled project output. See the [runtime API](#runtime-api) below.
 
 ## Run locally
 
@@ -97,15 +150,14 @@ TypeScript keeps the in-memory file map, calls to Vue’s JavaScript compiler an
 
 ## Runtime API
 
-Import `boot` from `src/runtime/index.ts` in a browser app built with Vite. Each call creates an independent filesystem. The synchronous `mount` replaces its contents, `readFile` reads a path or throws if it is missing, and `writeFile` creates or replaces a file. Each build reads the entry file and follows its static imports through the mounted filesystem. Await `container.install('dayjs')` to install a package before building, and call `container.listPackages()` for the installed versions.
+Import `boot` from `gontainer` in a browser app. Each call creates an independent filesystem. The synchronous `mount` replaces its contents, `readFile` reads a path or throws if it is missing, and `writeFile` creates or replaces a file. Each build reads the entry file and follows its static imports through the mounted filesystem. Await `container.install('dayjs')` to install a package before building, and call `container.listPackages()` for the installed versions.
 
 ```ts
-import { boot } from './runtime'
-import starter from './starter'
+import { boot, createProject } from 'gontainer'
 
 const container = boot()
 const path = '/src/App.vue'
-container.mount({ [path]: starter })
+container.mount(createProject())
 const source = container.fs.readFile(path)
 container.fs.writeFile(path, source.replace('Hello from the container', 'My component'))
 

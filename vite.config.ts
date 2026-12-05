@@ -5,6 +5,7 @@ export default defineConfig({
   base: './',
   plugins: [vue()],
   build: {
+    license: { fileName: 'THIRD-PARTY-NOTICES.md' },
     rolldownOptions: {
       input: { playground: 'index.html', docs: 'docs/index.html', gontainer: 'src/sandbox.ts' },
       preserveEntrySignatures: 'strict',
