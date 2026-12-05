@@ -81,11 +81,25 @@ function navigate(event: KeyboardEvent) {
         <h2 id="usage-heading">Usage</h2>
         <p>Type a display name to update the count. The input binds to <code>name</code> with <code>v-model</code>. To try a different character limit, open the Playground tab, change <code>limit</code> in <code>App.vue</code>, and click <strong>Run</strong>.</p>
       </section>
+      <section id="workspace" aria-labelledby="workspace-heading">
+        <h2 id="workspace-heading">Playground controls</h2>
+        <dl class="workspace-guide">
+          <dt>Files and tabs</dt>
+          <dd>Click the file icon on the left to expand or collapse the Explorer. Select a filename to open it, or use <strong>＋</strong> to create a Vue component or TypeScript file. Close a tab with <strong>×</strong> or press <kbd>Delete</kbd> on the focused tab. Reopen it from the Explorer to pick up your edits, even after closing the last tab.</dd>
+          <dt>Editor and preview size</dt>
+          <dd>Drag the divider toward the pane you want to shrink. You can also focus the divider and use the arrow keys. On narrow screens the preview sits below the editor, so drag up or down.</dd>
+          <dt>Visible panels</dt>
+          <dd>Use <strong>Panels</strong> to show or hide the editor, preview, terminal, and build log independently. Turning a panel back on restores its state for this session.</dd>
+        </dl>
+        <p>For an embedded example, add <code>?panels=editor,preview&amp;explorer=collapsed</code> to the playground URL.
+          <a href="../?example=text-input&amp;panels=editor,preview&amp;explorer=collapsed">Try the two-panel layout</a>.</p>
+      </section>
     </main>
     <nav class="outline" aria-label="On this page">
       <p class="nav-title">On this page</p>
       <a href="#example">Basic example</a>
       <a href="#usage">Usage</a>
+      <a href="#workspace">Playground controls</a>
     </nav>
   </div>
 </template>

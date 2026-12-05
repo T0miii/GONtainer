@@ -46,8 +46,11 @@ h2 { font-size: 22px; font-weight: 580; letter-spacing: -.035em; margin-bottom: 
 .code-view { max-height: 340px; overflow: auto; background: #161a17; }
 .code-view pre { background: transparent !important; padding: 18px 22px; font: 13px/1.65 var(--mono); tab-size: 2; }
 #panel-Playground iframe { display: block; border: 0; width: 100%; height: clamp(650px, 82vh, 960px); background: #f6f6f8; }
-#usage p { color: #bbc6be; max-width: 76ch; }
-#usage code { background: #252d28; color: #cfdfd2; padding: 2px 5px; border-radius: 4px; }
+#usage p, #workspace p, .workspace-guide dd { color: #bbc6be; max-width: 76ch; }
+#usage code, #workspace code, #workspace kbd { background: #252d28; color: #cfdfd2; padding: 2px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.workspace-guide dt { font-weight: 600; }
+.workspace-guide dd { margin: 4px 0 16px; }
+#workspace p a { color: var(--mint); text-decoration: underline; }
 .outline { border-left: 1px solid var(--line); padding-left: 18px; }
 .outline a { display: block; margin-top: 8px; font-size: 14px; color: var(--muted); }
 .outline a:hover { color: var(--mint); }

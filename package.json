@@ -1,8 +1,12 @@
 {
   "name": "gontainer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "An embeddable browser sandbox for Vue and TypeScript",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/T0miii/GONtainer.git"
+  },
   "main": "./dist/gontainer.js",
   "types": "./dist/types/sandbox.d.ts",
   "exports": {

@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="#open-the-full-editor-in-your-vue-app">Embed the editor</a> ·
+  <a href="#configure-the-playground-layout">Workspace controls</a> ·
   <a href="#runtime-api">Use the SDK</a> ·
   <a href="#run-locally">Run locally</a> ·
   <a href="https://www.npmjs.com/package/gontainer">npm</a>
@@ -98,13 +99,21 @@ For your own editor or UI, import the browser SDK from the same directory. Each 
 
 `createVueSandbox(files)` also accepts a custom path-to-source object. `createProject()` returns the default files, and `project.fs.listFiles()` lists the mounted paths. The preview helper creates an iframe with `sandbox="allow-scripts"`. Keep guest code in that iframe. Applications using CSP must allow the sandbox’s inline bootstrap, import map, and data modules in the preview context. The iframe limits origin privileges, while CPU and memory usage depend on the browser.
 
+## Configure the playground layout
+
+Use **Panels** to toggle the editor, preview, terminal, and build log independently. Hidden panels keep their state during the session. Drag the handle between the editor and preview to resize them, or focus it and use the arrow keys. On narrow screens the two panes stack and the handle moves vertically.
+
+The file icon on the left opens or collapses the **Explorer**. Select a project file there to open it in a tab. Click the × beside its filename to close the tab, or press Delete with the tab focused. Closing the active tab selects a neighboring tab. You can close the last tab and still run the project. Reopen any file from the Explorer to resume editing with its changes intact. On narrow screens the explorer starts collapsed to leave room for code.
+
+An embedding app can choose the initial layout in the iframe URL. For example, `/gontainer/index.html?panels=editor,preview&explorer=collapsed` opens only code and preview. Accepted panel names are `editor`, `preview`, `terminal`, and `log`. Omit `panels` to show all four. Readers can change these defaults using the panel controls.
+
 ## Create and use a component
 
-1. Click **+ New file**, enter a name such as `CounterCard`, and click **Create**. With **Add to App.vue** checked, the editor imports the component, registers it when using the Options API, and adds `<CounterCard />` to the app template.
-2. Edit the new file and click **Run**. Click a filename tab to switch between the component and `App.vue`. When the tabs exceed the editor width, choose a file from the **Files** dropdown. Edits stay in memory while the page is open.
+1. In the left **Explorer**, click **＋** (New file), enter a name such as `CounterCard`, and click **Create**. With **Add to App.vue** checked, the editor imports the component, registers it when using the Options API, and adds `<CounterCard />` to the app template.
+2. Edit the new file and click **Run**. Click a filename tab to switch between the component and `App.vue`. When the tabs exceed the editor width, scroll the tab strip or select the file in the **Explorer**. Edits stay in memory while the page is open.
 3. To place the component yourself, uncheck **Add to App.vue** when creating it. In any parent component, use a default import such as `import CounterCard from './CounterCard.vue'`, and use its tag in the template. With a regular script, also register it with `components: { CounterCard }`. Child components can import other local components the same way.
 
-The editor uses VS Code’s Dark+ syntax colors for Vue templates, embedded scripts and styles, and standalone TypeScript. To create a TypeScript module, enter a filename such as `utils.ts` in **+ New file**. Import its exports using an explicit path such as `import { message } from './utils.ts'`. The highlighting grammars are bundled locally.
+The editor uses VS Code’s Dark+ syntax colors for Vue templates, embedded scripts and styles, and standalone TypeScript. To create a TypeScript module, enter a filename such as `utils.ts` in **New file**. Import its exports using an explicit path such as `import { message } from './utils.ts'`. The highlighting grammars are bundled locally.
 
 ## Use script setup
 
@@ -180,3 +189,12 @@ The supported component has an inline template, a JavaScript or TypeScript `<scr
 2. Change the heading in the editor and click **Run**. The new preview starts with a fresh counter, and the host keeps its build history.
 3. Increment the counter, delete the closing `</h1>` and run again. The log identifies the missing end tag in `/src/App.vue`. The previous heading and count stay visible.
 4. Restore the tag and run again. The log records a successful build and the repaired component appears. To try the same sequence offline, stop the local server after loading the production page and keep the tab open.
+
+## Publish to npm from GitHub
+
+Releases are manual. The workflow publishes the version in `package.json` to the public npm registry with the `latest` tag.
+
+1. Once `.github/workflows/publish.yml` is on `master`, sign in as a maintainer of `gontainer` and open the package’s **Settings → Trusted publishing** on npm. Select **GitHub Actions**, enter owner `T0miii`, repository `GONtainer`, and workflow filename `publish.yml`. Leave the environment name blank and enable **Allow npm publish**. The workflow authenticates with a short-lived GitHub OIDC token. [npm trusted publishing guide](https://docs.npmjs.com/trusted-publishers/)
+2. Check that `package.json` and `package-lock.json` on `master` contain the intended, unpublished version. For subsequent releases, run `npm version patch --no-git-tag-version` (or use `minor` or `major`), then commit and push both files.
+3. In the repository’s **Actions** tab, choose **Publish to npm → Run workflow**, select `master`, and click **Run workflow**. The job installs locked dependencies, builds the playground and SDK, and publishes the resulting archive.
+4. After npm finishes processing, run `npm view gontainer@latest version` to verify the released version.

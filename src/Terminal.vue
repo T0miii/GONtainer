@@ -83,7 +83,7 @@ async function submit() {
 </template>
 
 <style scoped>
-.terminal { grid-area: terminal; min-width: 0; overflow: hidden; color: #e4dcef; border: 1px solid #292a33; border-radius: 12px; background: #22232b; }
+.terminal { min-width: 0; overflow: hidden; color: #e4dcef; border: 1px solid #292a33; border-radius: 12px; background: #22232b; }
 .terminal-icon { color: #9adeb0; font: bold 1.15rem var(--mono); }
 .transcript, .prompt { font: .85rem/1.6 var(--mono); }
 .transcript { height: 6rem; padding: 10px 16px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; }

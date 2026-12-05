@@ -1,42 +1,20 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 
-const props = defineProps<{ paths: string[]; allPaths: string[]; activePath: string }>()
-const emit = defineEmits<{ open: [path: string] }>()
-
-const slot = ref<HTMLElement>()
+const props = defineProps<{ paths: string[]; activePath: string }>()
+const emit = defineEmits<{ open: [path: string]; close: [path: string] }>()
 const tabs = ref<HTMLElement>()
-const menu = ref<HTMLSelectElement>()
-const menuLabel = ref<HTMLElement>()
-const compact = ref(false)
-let observer: ResizeObserver | undefined
 
-function activeTab() {
-  return tabs.value?.querySelector<HTMLButtonElement>('[aria-selected="true"]')
-}
-
-function checkWidth() {
-  if (!slot.value || !tabs.value || !menuLabel.value) return
-  const needsMenu = tabs.value.offsetWidth + menuLabel.value.offsetWidth > slot.value.clientWidth
-  if (needsMenu === compact.value) return
-  const hadFocus = slot.value.contains(document.activeElement)
-  compact.value = needsMenu
-  if (hadFocus) nextTick(() => (needsMenu ? menu.value : activeTab())?.focus())
-}
-
-onMounted(() => {
-  observer = new ResizeObserver(checkWidth)
-  observer.observe(slot.value!)
-  observer.observe(tabs.value!)
-  checkWidth()
-})
-onUnmounted(() => observer?.disconnect())
-
-function pickFile(event: Event) {
-  const select = event.target as HTMLSelectElement
-  emit('open', select.value)
-  if (!compact.value) select.value = ''
-}
+watch(() => props.activePath, () => {
+  const active = tabs.value?.querySelector<HTMLElement>('.file-tab.active')
+  if (active && tabs.value) {
+    const distance = active.offsetLeft - tabs.value.scrollLeft
+    if (distance < 0) tabs.value.scrollLeft += distance
+    else if (distance + active.offsetWidth > tabs.value.clientWidth) {
+      tabs.value.scrollLeft += distance + active.offsetWidth - tabs.value.clientWidth
+    }
+  }
+}, { flush: 'post' })
 
 function navigate(event: KeyboardEvent) {
   const count = props.paths.length
@@ -51,40 +29,33 @@ function navigate(event: KeyboardEvent) {
   }
   event.preventDefault()
   emit('open', props.paths[target])
-  nextTick(() => activeTab()?.focus())
+  nextTick(() => tabs.value?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus())
 }
 </script>
-
 <template>
-  <div ref="slot" class="file-switcher">
-    <span ref="menuLabel" class="file-menu-width" aria-hidden="true"></span>
-    <select ref="menu" :class="{ compact }" aria-label="Project files" :value="compact ? activePath : ''"
-      @change="pickFile">
-      <option disabled value="">Files</option>
-      <option v-for="path in allPaths" :key="path" :value="path">{{ path }}</option>
-    </select>
-    <div ref="tabs" role="tablist" aria-label="Open files" class="file-tabs" :class="{ concealed: compact }" @keydown="navigate">
-      <button v-for="path in paths" :key="path" role="tab" type="button" :title="path"
-        :aria-selected="path === activePath" :tabindex="path === activePath ? 0 : -1"
-        aria-controls="editor-panel" @click="emit('open', path)">
+  <div ref="tabs" role="tablist" aria-label="Open files" class="file-tabs">
+    <div v-for="path in paths" :key="path" role="presentation" class="file-tab" :class="{ active: path === activePath }">
+      <button role="tab" type="button" :title="path" :aria-selected="path === activePath"
+        :tabindex="path === activePath ? 0 : -1" aria-controls="editor-panel"
+        @click="emit('open', path)" @keydown="navigate" @keydown.delete.prevent="emit('close', path)">
         {{ path.slice(path.lastIndexOf('/') + 1) }}
+      </button>
+      <button type="button" class="close-tab" :title="'Close ' + path" :aria-label="'Close ' + path"
+        :tabindex="path === activePath ? 0 : -1" @click="emit('close', path)">
+        <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m4 4 8 8m0-8-8 8"/></svg>
       </button>
     </div>
   </div>
 </template>
 
 <style scoped>
-.file-switcher { flex: 1; min-width: 0; align-self: stretch; position: relative; display: flex; align-items: center; overflow: hidden; }
-.file-menu-width, select { width: 4.3rem; flex: none; }
-.file-menu-width { position: absolute; visibility: hidden; }
-select.compact { width: auto; }
-.file-tabs { display: flex; align-self: stretch; width: max-content; flex: none; gap: 2px; }
-.file-tabs.concealed { position: absolute; visibility: hidden; }
-.file-tabs button {
-  padding: 0 .7rem; border: 0; border-bottom: 3px solid transparent;
-  background: transparent; color: #c6c3d1; font: .85rem var(--mono); white-space: nowrap; cursor: pointer;
-}
-.file-tabs button:hover { background: #383842; }
-.file-tabs button[aria-selected="true"] { border-color: #b69be9; background: #22232b; color: white; }
-select { max-width: 100%; color-scheme: dark; font: .86rem var(--mono); color: #eeedf4; background: #2b2c36; }
+.file-tabs { flex: 1; min-width: 0; display: flex; align-self: stretch; position: relative; overflow-x: auto; scrollbar-width: thin; }
+.file-tab { flex: none; display: flex; align-items: stretch; padding-right: 3px; border-bottom: 3px solid transparent; color: #c6c3d1; }
+.file-tab:hover { background: #383842; }
+.file-tab.active { border-color: #b69be9; background: #22232b; color: white; }
+.file-tab button { border: 0; background: transparent; color: inherit; cursor: pointer; }
+.file-tab [role="tab"] { padding: 0 .35rem 0 .75rem; font: .85rem var(--mono); white-space: nowrap; }
+.close-tab { display: grid; place-items: center; align-self: center; width: 24px; height: 24px; padding: 4px; border-radius: 4px; }
+.close-tab:hover, .close-tab:focus-visible { background: #514d5c; color: white; }
+.close-tab svg { width: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 </style>

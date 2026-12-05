@@ -4,6 +4,8 @@ import { entry } from './runtime'
 import { createVueSandbox } from './sandbox'
 import SourceEditor from './SourceEditor.vue'
 import FileSwitcher from './FileSwitcher.vue'
+import FileExplorer from './FileExplorer.vue'
+import PaneDivider from './PaneDivider.vue'
 import Terminal from './Terminal.vue'
 import { addToApp, newComponent } from './addComponent'
 
@@ -20,6 +22,28 @@ const componentName = ref('')
 const insertInApp = ref(true)
 const createError = ref('')
 
+const panelNames = { editor: 'Editor', preview: 'Preview', terminal: 'Terminal', log: 'Build log' } as const
+type Panel = keyof typeof panelNames
+const allPanels = Object.keys(panelNames) as Panel[]
+const options = new URLSearchParams(location.search)
+const requested = options.get('panels')?.split(',').map(name => name.trim())
+const selected = allPanels.filter(panel => requested?.includes(panel))
+const visible = ref(new Set(selected.length || options.get('panels') === '' ? selected : allPanels))
+const editorPercent = ref(50)
+const explorerOpen = ref(options.has('explorer') ? options.get('explorer') !== 'collapsed' : window.innerWidth >= 1050)
+const editorPane = ref<HTMLElement>()
+function togglePanel(panel: Panel) {
+  if (visible.value.has(panel)) visible.value.delete(panel)
+  else visible.value.add(panel)
+}
+function closeNarrowExplorer() {
+  const explorer = editorPane.value?.querySelector('#file-explorer')
+  if (explorer && getComputedStyle(explorer).position === 'absolute') explorerOpen.value = false
+}
+function pickFromExplorer(path: string) {
+  openFile(path)
+  closeNarrowExplorer()
+}
 async function install(...specs: string[]) {
   const installed = await runtime.install(...specs)
   if (activePath.value === '/package.json') source.value = runtime.fs.readFile(activePath.value)
@@ -33,7 +57,22 @@ function openFile(path: string) {
   source.value = runtime.fs.readFile(path)
 }
 
+function closeFile(path: string) {
+  const index = openPaths.value.indexOf(path)
+  if (index < 0) return
+  openPaths.value.splice(index, 1)
+  if (path === activePath.value) {
+    const neighbor = openPaths.value[index] ?? openPaths.value[index - 1]
+    if (neighbor) openFile(neighbor)
+    else activePath.value = ''
+  }
+  nextTick(() => editorPane.value?.querySelector<HTMLButtonElement>(
+    activePath.value ? '[role="tab"][aria-selected="true"]' : '.explorer-rail button',
+  )?.focus({ preventScroll: true }))
+}
+
 function showCreate() {
+  closeNarrowExplorer()
   componentName.value = createError.value = ''
   insertInApp.value = true
   creating.value = true
@@ -125,46 +164,65 @@ run()
         <button class="run" @click="run"><span class="play" aria-hidden="true">▶</span>Run <kbd>{{ shortcut }} ↵</kbd></button>
       </div>
 
-      <div class="panes">
-        <section class="pane editor-pane" aria-label="Source editor">
-          <div class="panel-head dark">
-            <FileSwitcher :paths="openPaths" :all-paths="paths" :active-path="activePath" @open="openFile" />
-            <button type="button" class="new-file" :aria-expanded="creating" @click="creating ? creating = false : showCreate()">+ New file</button>
-          </div>
-          <form v-if="creating" class="create-file" @submit.prevent="createFile" @keydown.esc="creating = false">
-            <label for="component-name">File name</label>
-            <div class="name-row">
-              <input id="component-name" ref="nameInput" v-model="componentName" placeholder="CounterCard.vue or utils.ts" autocomplete="off" @input="createError = ''">
-              <button type="submit">Create</button>
-              <button type="button" @click="creating = false">Cancel</button>
+      <div class="panel-choices" role="group" aria-label="Visible panels">
+        <span>Panels</span>
+        <button v-for="panel in allPanels" :key="panel" type="button" :aria-pressed="visible.has(panel)"
+          @click="togglePanel(panel)">{{ panelNames[panel] }}</button>
+      </div>
+      <div v-if="!visible.size" class="empty-panes">Choose a panel above to show it.</div>
+      <div class="panes" :style="{ '--editor-share': editorPercent, '--preview-share': 100 - editorPercent }">
+        <div v-show="visible.has('editor') || visible.has('preview')" class="work-row"
+          :class="{ split: visible.has('editor') && visible.has('preview') }">
+          <section v-show="visible.has('editor')" id="source-pane" ref="editorPane" class="pane editor-pane" aria-label="Source editor">
+            <div class="explorer-rail">
+              <button type="button" aria-label="File explorer" :title="explorerOpen ? 'Collapse explorer' : 'Expand explorer'"
+                aria-controls="file-explorer" :aria-expanded="explorerOpen" @click="explorerOpen = !explorerOpen">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h7l4 4v11H8zM15 3v5h4M5 7H3v14h11v-1"/></svg>
+              </button>
             </div>
-            <label v-if="!isModule"><input v-model="insertInApp" type="checkbox"> Add to App.vue</label>
-            <p v-if="createError" role="alert">{{ createError }}</p>
-          </form>
-          <SourceEditor :key="activePath" ref="editor" v-model="source" :path="activePath" />
-        </section>
-
-        <Terminal :install="install" :list-packages="runtime.listPackages" :build="run" />
-
-        <section class="pane preview-pane" aria-labelledby="preview-title">
-          <div class="panel-head">
-            <h2 id="preview-title"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8m-4-3v3"/></svg>Preview</h2>
-            <span v-if="revision" class="meta">Build {{ String(revision).padStart(3, '0') }}</span>
-          </div>
-          <iframe v-if="revision" :key="revision" :srcdoc="srcdoc" title="Component preview" sandbox="allow-scripts"></iframe>
-        </section>
-
-        <section class="console" aria-labelledby="log-title">
-          <div class="panel-head">
-            <h2 id="log-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6m8 0h8"/></svg>Build log</h2>
-            <span class="meta">{{ logs.length }} {{ logs.length === 1 ? 'entry' : 'entries' }}</span>
-          </div>
-          <div ref="logPanel" class="log-list" role="log" aria-live="polite">
-            <div v-for="line in logs" :key="line.build" class="log-line" :class="{ failed: line.failed }">
-              <time>{{ line.time }}</time><strong>{{ line.failed ? 'ERROR' : 'BUILT' }}</strong><span>{{ line.text }}</span>
+            <FileExplorer v-show="explorerOpen" :paths="paths" :active-path="activePath" @open="pickFromExplorer" @create="showCreate" />
+            <div class="editor-column">
+              <div v-if="openPaths.length" class="panel-head dark">
+                <FileSwitcher :paths="openPaths" :active-path="activePath" @open="openFile" @close="closeFile" />
+              </div>
+              <form v-if="creating" class="create-file" @submit.prevent="createFile" @keydown.esc="creating = false">
+                <label for="component-name">File name</label>
+                <div class="name-row">
+                  <input id="component-name" ref="nameInput" v-model="componentName" placeholder="CounterCard.vue or utils.ts" autocomplete="off" @input="createError = ''">
+                  <button type="submit">Create</button>
+                  <button type="button" @click="creating = false">Cancel</button>
+                </div>
+                <label v-if="!isModule"><input v-model="insertInApp" type="checkbox"> Add to App.vue</label>
+                <p v-if="createError" role="alert">{{ createError }}</p>
+              </form>
+              <SourceEditor v-if="activePath" :key="activePath" ref="editor" v-model="source" :path="activePath" />
+              <p v-else class="empty-editor">Open a file from the Explorer to edit it.</p>
             </div>
-          </div>
-        </section>
+          </section>
+          <PaneDivider v-if="visible.has('editor') && visible.has('preview')" v-model="editorPercent" />
+          <section v-show="visible.has('preview')" id="preview-pane" class="pane preview-pane" aria-labelledby="preview-title">
+            <div class="panel-head">
+              <h2 id="preview-title"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8m-4-3v3"/></svg>Preview</h2>
+              <span v-if="revision" class="meta">Build {{ String(revision).padStart(3, '0') }}</span>
+            </div>
+            <iframe v-if="revision" :key="revision" :srcdoc="srcdoc" title="Component preview" sandbox="allow-scripts"></iframe>
+          </section>
+        </div>
+
+        <div v-show="visible.has('terminal') || visible.has('log')" class="tools-row">
+          <Terminal v-show="visible.has('terminal')" :install="install" :list-packages="runtime.listPackages" :build="run" />
+          <section v-show="visible.has('log')" class="console" aria-labelledby="log-title">
+            <div class="panel-head">
+              <h2 id="log-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6m8 0h8"/></svg>Build log</h2>
+              <span class="meta">{{ logs.length }} {{ logs.length === 1 ? 'entry' : 'entries' }}</span>
+            </div>
+            <div ref="logPanel" class="log-list" role="log" aria-live="polite">
+              <div v-for="line in logs" :key="line.build" class="log-line" :class="{ failed: line.failed }">
+                <time>{{ line.time }}</time><strong>{{ line.failed ? 'ERROR' : 'BUILT' }}</strong><span>{{ line.text }}</span>
+              </div>
+            </div>
+          </section>
+        </div>
       </div>
     </main>
   </div>
