@@ -1,3 +1,9 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const count = ref<number>(0)
+</script>
+
 <template>
   <main>
     <img src="./assets/gontainer.svg" width="84" height="84" alt="GONtainer">
@@ -7,12 +13,6 @@
     </button>
   </main>
 </template>
-
-<script setup lang="ts">
-import { ref } from 'vue'
-
-const count = ref<number>(0)
-</script>
 
 <style>
 * { box-sizing: border-box; }

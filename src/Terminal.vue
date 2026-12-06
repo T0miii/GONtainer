@@ -4,6 +4,8 @@ import { nextTick, ref } from 'vue'
 const props = defineProps<{
   install: (...packages: string[]) => Promise<string[]>
   listPackages: () => string[]
+  lint: (path?: string, fix?: boolean) => Promise<string>
+  format: (path?: string) => Promise<string>
   build: () => string
 }>()
 
@@ -44,12 +46,22 @@ async function submit() {
       print('result', 'Ready to import: ' + installed.join(', '))
     } else if (['npm ls', 'npm list'].includes([cmd, subcommand, ...args].join(' '))) {
       print('result', props.listPackages().join('\n') || 'No packages installed.')
+    } else if (cmd === 'oxlint' || line === 'npm run lint') {
+      const flags = cmd === 'oxlint' ? line.split(/\s+/).slice(1) : []
+      const paths = flags.filter(arg => arg !== '--fix')
+      if (paths.length > 1 || paths[0]?.startsWith('-')) throw new Error('Usage: oxlint [--fix] [path]')
+      const path = paths[0] && '/' + paths[0].replace(/^(?:\.\/|\/)/, '')
+      print('result', await props.lint(path, flags.includes('--fix')))
+    } else if (cmd === 'oxfmt') {
+      if (args.length || subcommand?.startsWith('-')) throw new Error('Usage: oxfmt [path]')
+      const path = subcommand && '/' + subcommand.replace(/^(?:\.\/|\/)/, '')
+      print('result', await props.format(path))
     } else if (line === 'build' || line === 'npm run build') {
       print('result', props.build())
     } else if (line === 'clear') {
       output.value = []
     } else if (line === 'help') {
-      print('result', 'npm install <package[@version]>   Install a browser package\nnpm ls                          List installed packages\nbuild                           Build the preview\nclear                           Clear the terminal')
+      print('result', 'npm install <package[@version]>   Install a browser package\nnpm ls                          List installed packages\nbuild                           Build the preview\noxlint [--fix] [path]           Lint scripts and optionally apply safe fixes\noxfmt [path]                    Format the project or one file\nclear                           Clear the terminal')
     } else {
       throw new Error('Unknown command. Type help for available commands.')
     }

@@ -115,11 +115,33 @@ An embedding app can choose the initial layout in the iframe URL. For example, `
 2. Edit the new file and click **Run**. Click a filename tab to switch between the component and `App.vue`. When the tabs exceed the editor width, scroll the tab strip or select the file in the **Explorer**. Edits stay in memory while the page is open.
 3. To place the component yourself, uncheck **Add to App.vue** when creating it. In any parent component, use a default import such as `import CounterCard from './CounterCard.vue'`, and use its tag in the template. With a regular script, also register it with `components: { CounterCard }`. Child components can import other local components the same way.
 
-The editor uses VS Code’s Dark+ syntax colors for Vue templates, embedded scripts and styles, and standalone TypeScript. To create a TypeScript module, enter a filename such as `utils.ts` in **New file**. Import its exports using an explicit path such as `import { message } from './utils.ts'`. The highlighting grammars are bundled locally.
+The editor uses VS Code’s Dark+ syntax colors for Vue templates, embedded scripts and styles, and standalone JavaScript and TypeScript. To create a module, enter a filename such as `utils.js` or `utils.ts` in **New file**. Import its exports using an explicit path such as `import { message } from './utils.ts'`. The highlighting grammars are bundled locally.
+
+### Format code
+
+Click **Format** in the editor tab bar or press **Shift+Alt+F** to format the active file. In the playground terminal, run `oxfmt` for the whole project or `oxfmt src/App.vue` for one file. An embedded SDK client can call `await container.format(path)` and receives the paths that changed. Omit the path to format the project. A formatting error identifies the file and keeps the original sources intact.
+
+Format first applies safe Oxlint fixes to scripts, such as simplifying `import { ref as ref }` to `import { ref }`. The playground then uses the Oxc formatter through `@wasm-fmt/oxc_fmt` for JavaScript, TypeScript, and Vue script blocks, and uses Prettier standalone for Vue markup, CSS, HTML, and JSON. Formatter assets load on first use from the playground's own build.
+
+### Live validation and Oxlint
+
+**Problems** updates as you type. Click a diagnostic to open its file and select the affected code. Vue Language Tools (Volar) and TypeScript check scripts, template expressions and bindings across mounted files, including props passed to child components. The Vue compiler reports malformed templates. Validation runs separately from the preview, so you can correct an error while the last build stays interactive.
+
+The sandbox runs Oxlint 1.96.0 in a browser worker using a bundled, single-threaded WebAssembly build. Try `oxlint`, `oxlint src/App.vue`, or `oxlint --fix src/main.ts` in the playground terminal. The SDK equivalent is `await container.lint(path, fix)`. It returns changed paths and lint issues with UTF-16 offsets. The browser uses Oxlint’s default correctness rules for scripts and disables unused-variable checks in Vue script blocks because bindings can be read by the template. Third-party packages installed in the playground currently have untyped imports.
+
+The prebuilt Oxlint module adds about 2.8 MB gzipped and ships with the playground. Only maintainers rebuilding it need Rust. Run `bash scripts/oxlint/build.sh` to regenerate the module from pinned upstream source.
+
+### Editor IntelliSense
+
+Type in a Vue, JavaScript, or TypeScript file to see completions at the caret, or press **Ctrl+Space** to request them. Use **↑/↓** to select, **Tab** or **Enter** to insert, and **Escape** to dismiss. You can also click a suggestion. Completions and live diagnostics share a browser worker with the bundled TypeScript language service.
+
+In a script, type a Vue API such as `ref` or `computed` and choose **Auto-import · vue**. Accepting the suggestion inserts the symbol and adds it to a named import from `vue`.
+
+Inside a parent template, type `:` on an imported child component to see its props, or `@` to see its events. For example, a child declaring `defineProps<{ displayName: string }>()` and `defineEmits<{ select: [id: number] }>()` offers `:display-name` and `@select`. Completions use current in-memory files and also recognize JavaScript runtime declarations, Options API registrations, and model update events. Installed third-party packages currently supply runtime modules only.
 
 ## Use script setup
 
-The starter `App.vue` and every new component use `<script setup lang="ts">`. Run transpiles TypeScript in the browser and skips project-wide type checking. Top-level bindings and imported components are available directly in the template.
+The starter `App.vue` and every new component open with `<script setup lang="ts">`, followed by `<template>` and then `<style>`. Run transpiles TypeScript in the browser while Problems reports type errors independently. Top-level bindings and imported components are available directly in the template.
 
 ```vue
 <script setup lang="ts">
@@ -138,8 +160,6 @@ const count = ref<number>(0)
 In the **Terminal** below the editor, enter `npm install dayjs` (or `npm i dayjs`). Wait for **Ready to import**, then use the package in any component. For example, paste this into a new component and click **Run**.
 
 ```vue
-<template><p>{{ date }}</p></template>
-
 <script>
 import dayjs from 'dayjs'
 
@@ -149,6 +169,8 @@ export default {
   },
 }
 </script>
+
+<template><p>{{ date }}</p></template>
 ```
 
 A successful install records the resolved version in the project’s `package.json`. The installer fetches browser-ready modules and their statically discoverable JavaScript dependencies during installation. Package code runs inside the existing sandboxed preview. Subsequent builds reuse the modules in memory, including after disconnecting. Reloading the playground resets the project and its packages. Package conversion is provided by [jsDelivr’s ESM service](https://www.jsdelivr.com/?docs=esm).
@@ -157,7 +179,7 @@ Use `npm install name@version` to select a version, `npm ls` to list installed p
 
 ## Runtime choice
 
-TypeScript keeps the in-memory file map, calls to Vue’s JavaScript compiler and construction of the iframe document in one browser toolchain. Rust compiled to WebAssembly could manage the file map, but invoking Vue and returning the preview would still cross a JavaScript bridge and a fresh checkout would need a Wasm build step. The main cost of this implementation is downloading the bundled compiler up front so every subsequent Run works offline.
+TypeScript keeps the in-memory file map, calls to Vue’s JavaScript compiler and construction of the iframe document in one browser toolchain. Rust powers the bundled WebAssembly linter and script formatter, where it lets the sandbox reuse Oxc’s own implementations. Shipping these engines and the Vue compiler increases the download size and keeps fresh checkouts runnable with Node and npm alone.
 
 ## Runtime API
 

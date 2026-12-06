@@ -8,11 +8,12 @@ export function createProject(): Record<string, string> {
     private: true,
     version: '0.0.0',
     type: 'module',
-    scripts: { dev: 'vite', build: 'vite build', preview: 'vite preview' },
+    scripts: { dev: 'vite', build: 'vite build', preview: 'vite preview', lint: 'oxlint' },
     dependencies: { vue: manifest.devDependencies.vue },
     devDependencies: {
       vite: manifest.devDependencies.vite,
       '@vitejs/plugin-vue': manifest.devDependencies['@vitejs/plugin-vue'],
+      oxlint: manifest.devDependencies.oxlint,
       typescript: manifest.devDependencies.typescript,
     },
   }

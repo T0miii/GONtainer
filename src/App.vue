@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { entry } from './runtime'
 import { createVueSandbox } from './sandbox'
 import SourceEditor from './SourceEditor.vue'
+import { useEditorTools, type Problem } from './editor/completions'
 import FileSwitcher from './FileSwitcher.vue'
 import FileExplorer from './FileExplorer.vue'
 import PaneDivider from './PaneDivider.vue'
@@ -12,6 +13,9 @@ import { addToApp, newComponent } from './addComponent'
 const props = defineProps<{ files: Record<string, string>; inputExample: boolean }>()
 const runtime = createVueSandbox(props.files)
 const paths = ref(runtime.fs.listFiles())
+const { complete, validate } = useEditorTools(() => Object.fromEntries(
+  paths.value.filter(path => /\.(vue|[jt]s)$/.test(path)).map(path => [path, runtime.fs.readFile(path)]),
+))
 const openPaths = ref([entry])
 const activePath = ref(entry)
 const source = ref(runtime.fs.readFile(entry))
@@ -47,7 +51,81 @@ function pickFromExplorer(path: string) {
 async function install(...specs: string[]) {
   const installed = await runtime.install(...specs)
   if (activePath.value === '/package.json') source.value = runtime.fs.readFile(activePath.value)
+  validationRevision.value++
   return installed
+}
+
+const validationRevision = ref(0)
+const problems = ref<Problem[]>([])
+const checking = ref(true)
+const validationFailure = ref('')
+watch([source, paths, validationRevision, () => visible.value.has('editor')], (_, __, onCleanup) => {
+  if (!visible.value.has('editor')) return
+  checking.value = true
+  validationFailure.value = ''
+  let current = true
+  const timer = setTimeout(async () => {
+    const packages = runtime.listPackages().map(spec => spec.slice(0, spec.lastIndexOf('@')))
+    const [types, lint] = await Promise.allSettled([validate(packages), runtime.lint()])
+    if (!current) return
+    const next = types.status === 'fulfilled' ? types.value : []
+    if (lint.status === 'fulfilled') {
+      next.push(...lint.value.issues.map(issue => ({ ...issue, origin: 'Oxlint ' + issue.code })))
+    }
+    problems.value = next.sort((a, b) => a.path.localeCompare(b.path) || a.start - b.start)
+    validationFailure.value = [types, lint].flatMap(result => result.status === 'rejected' ? [String(result.reason)] : []).join(' · ')
+    checking.value = false
+  }, 350)
+  onCleanup(() => { current = false; clearTimeout(timer) })
+}, { immediate: true, deep: true })
+
+function locationOf(path: string, offset: number) {
+  const lines = runtime.fs.readFile(path).slice(0, offset).split('\n')
+  return path + ':' + lines.length + ':' + (lines[lines.length - 1].length + 1)
+}
+async function goToProblem(problem: Problem) {
+  openFile(problem.path)
+  await nextTick()
+  editor.value?.selectRange(problem.start, problem.end)
+}
+async function lintFiles(path?: string, fix = false): Promise<string> {
+  const { changed, issues } = await runtime.lint(path, fix)
+  if (changed.length) {
+    if (changed.includes(activePath.value)) source.value = runtime.fs.readFile(activePath.value)
+    validationRevision.value++
+    return 'Fixed ' + changed.join(', ') + '\n' + await lintFiles(path)
+  }
+  return issues.map(i => locationOf(i.path, i.start) + '  ' + i.code + '  ' + i.message).join('\n') || 'No Oxlint warnings.'
+}
+
+const formatting = ref(false)
+const formatStatus = ref('')
+watch([activePath, source], () => { formatStatus.value = '' }, { flush: 'sync' })
+
+async function formatFiles(path?: string) {
+  if (formatting.value) throw new Error('Formatting is already in progress.')
+  formatting.value = true
+  try {
+    const changed = await runtime.format(path)
+    if (changed.includes(activePath.value)) source.value = runtime.fs.readFile(activePath.value)
+    if (!changed.length) return 'Already formatted.'
+    validationRevision.value++
+    return 'Formatted ' + changed.join(', ')
+  } finally {
+    formatting.value = false
+  }
+}
+
+async function formatActiveFile() {
+  const path = activePath.value
+  if (!path || formatting.value) return
+  let message: string
+  try {
+    message = await formatFiles(path)
+  } catch (error) {
+    message = error instanceof Error ? error.message : String(error)
+  }
+  if (activePath.value === path) formatStatus.value = message
 }
 
 function openFile(path: string) {
@@ -79,14 +157,14 @@ function showCreate() {
   nextTick(() => nameInput.value?.focus())
 }
 
-const isModule = computed(() => componentName.value.trim().endsWith('.ts'))
+const isModule = computed(() => /\.[jt]s$/.test(componentName.value.trim()))
 
 function createFile() {
   const name = componentName.value.trim().replace(/\.vue$/, '')
   const path = isModule.value ? `/src/${name}` : `/src/${name}.vue`
-  const validName = isModule.value ? /^[A-Za-z][\w-]*\.ts$/ : /^[A-Z][A-Za-z0-9]*$/
+  const validName = isModule.value ? /^[A-Za-z][\w-]*\.[jt]s$/ : /^[A-Z][A-Za-z0-9]*$/
   if (!validName.test(name)) {
-    createError.value = 'Use a Vue component name like CounterCard or a TypeScript filename like utils.ts.'
+    createError.value = 'Use a Vue component name like CounterCard or a module filename like utils.js or utils.ts.'
     return
   }
   if (paths.value.includes(path)) {
@@ -102,7 +180,8 @@ function createFile() {
     createError.value = error instanceof Error ? error.message : String(error)
     return
   }
-  runtime.fs.writeFile(path, isModule.value ? "export const message: string = 'Hello'\n" : newComponent(name))
+  const annotation = path.endsWith('.ts') ? ': string' : ''
+  runtime.fs.writeFile(path, isModule.value ? `export const message${annotation} = 'Hello'\n` : newComponent(name))
   paths.value.push(path)
   openPaths.value.push(path)
   activePath.value = path
@@ -173,7 +252,8 @@ run()
       <div class="panes" :style="{ '--editor-share': editorPercent, '--preview-share': 100 - editorPercent }">
         <div v-show="visible.has('editor') || visible.has('preview')" class="work-row"
           :class="{ split: visible.has('editor') && visible.has('preview') }">
-          <section v-show="visible.has('editor')" id="source-pane" ref="editorPane" class="pane editor-pane" aria-label="Source editor">
+          <section v-show="visible.has('editor')" id="source-pane" ref="editorPane" class="pane editor-pane"
+            @keydown.alt.shift.f.prevent="formatActiveFile" aria-label="Source editor">
             <div class="explorer-rail">
               <button type="button" aria-label="File explorer" :title="explorerOpen ? 'Collapse explorer' : 'Expand explorer'"
                 aria-controls="file-explorer" :aria-expanded="explorerOpen" @click="explorerOpen = !explorerOpen">
@@ -184,6 +264,8 @@ run()
             <div class="editor-column">
               <div v-if="openPaths.length" class="panel-head dark">
                 <FileSwitcher :paths="openPaths" :active-path="activePath" @open="openFile" @close="closeFile" />
+                <button class="format-file" type="button" title="Format active file (Shift+Alt+F)"
+                  :disabled="formatting" @click="formatActiveFile">{{ formatting ? 'Formatting…' : 'Format' }}</button>
               </div>
               <form v-if="creating" class="create-file" @submit.prevent="createFile" @keydown.esc="creating = false">
                 <label for="component-name">File name</label>
@@ -195,8 +277,21 @@ run()
                 <label v-if="!isModule"><input v-model="insertInApp" type="checkbox"> Add to App.vue</label>
                 <p v-if="createError" role="alert">{{ createError }}</p>
               </form>
-              <SourceEditor v-if="activePath" :key="activePath" ref="editor" v-model="source" :path="activePath" />
+              <p v-if="formatStatus" class="format-status" role="status">{{ formatStatus }}</p>
+              <SourceEditor v-if="activePath" :key="activePath" ref="editor" v-model="source" :path="activePath" :complete="complete" :problems="checking ? [] : problems.filter(p => p.path === activePath)" />
               <p v-else class="empty-editor">Open a file from the Explorer to edit it.</p>
+              <details class="problems" open>
+                <summary>Problems <span role="status">{{ checking ? 'Checking…' : validationFailure ? 'Check incomplete' : problems.length }}</span></summary>
+                <p v-if="validationFailure" role="alert">{{ validationFailure }}</p>
+                <ul v-if="problems.length && !checking">
+                  <li v-for="(problem, index) in problems" :key="index">
+                    <button type="button" @click="goToProblem(problem)">
+                      <strong>{{ locationOf(problem.path, problem.start) }}</strong> {{ problem.message }}
+                      <small>{{ problem.origin }}</small>
+                    </button>
+                  </li>
+                </ul>
+              </details>
             </div>
           </section>
           <PaneDivider v-if="visible.has('editor') && visible.has('preview')" v-model="editorPercent" />
@@ -210,7 +305,7 @@ run()
         </div>
 
         <div v-show="visible.has('terminal') || visible.has('log')" class="tools-row">
-          <Terminal v-show="visible.has('terminal')" :install="install" :list-packages="runtime.listPackages" :build="run" />
+          <Terminal v-show="visible.has('terminal')" :install="install" :list-packages="runtime.listPackages" :build="run" :format="formatFiles" :lint="lintFiles" />
           <section v-show="visible.has('log')" class="console" aria-labelledby="log-title">
             <div class="panel-head">
               <h2 id="log-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6m8 0h8"/></svg>Build log</h2>

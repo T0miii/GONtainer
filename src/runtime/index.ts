@@ -1,3 +1,4 @@
+import { lintFiles, type LintIssue } from './lint.js'
 import { transform } from 'sucrase'
 import { babelParse, compileScript, compileTemplate, parse } from 'vue/compiler-sfc'
 import { createPackageStore, moduleUrl } from './packages'
@@ -37,11 +38,11 @@ function preparePage(html?: string) {
   if (html !== undefined) {
     page.documentElement.innerHTML = html
     const scripts = page.querySelectorAll<HTMLScriptElement>('script[type="module"][src]')
-    if (!scripts.length) throw new Error('Provide a module script with a local .ts entry in index.html.')
+    if (!scripts.length) throw new Error('Provide a module script with a local .js or .ts entry in index.html.')
     for (const script of Array.from(scripts)) {
       const url = new URL(script.getAttribute('src')!, 'https://project.invalid/index.html')
-      if (url.origin !== 'https://project.invalid' || !url.pathname.endsWith('.ts')) {
-        throw new Error('The module entry must point to a local TypeScript file.')
+      if (url.origin !== 'https://project.invalid' || !/\.[jt]s$/.test(url.pathname)) {
+        throw new Error('The module entry must point to a local JavaScript or TypeScript file.')
       }
       const path = decodeURIComponent(url.pathname)
       entries.add(path)
@@ -106,8 +107,8 @@ function linkImports(linkedScript: string, filename: string, files: Map<string, 
     if (node.type !== 'ImportDeclaration' || node.source.value === 'vue') continue
     const specifier = node.source.value
     if (linkPackage(specifier)) continue
-    if (!/^(?:\.\.?\/|\/(?!\/))/.test(specifier) || !/\.(?:vue|ts)$/.test(specifier)) {
-      throw new Error(`Cannot resolve "${specifier}". Install the package in the terminal or import a local .vue or .ts file.`)
+    if (!/^(?:\.\.?\/|\/(?!\/))/.test(specifier) || !/\.(?:vue|[jt]s)$/.test(specifier)) {
+      throw new Error(`Cannot resolve "${specifier}". Install the package in the terminal or import a local .vue, .js or .ts file.`)
     }
     const base = new URL(filename, 'https://project.invalid')
     const target = decodeURIComponent(new URL(specifier, base).pathname)
@@ -189,8 +190,8 @@ function build(files: Map<string, string>, packages: ReturnType<typeof createPac
       const source = files.get(filename)
       if (source === undefined) throw new Error(`File not found: ${filename}`)
       const linkPackage = (specifier: string) => packages.link(specifier, imports)
-      if (filename.endsWith('.ts')) {
-        const { linkedScript, dependencies } = linkImports(transpileTS(source), filename, files, linkPackage)
+      if (/\.[jt]s$/.test(filename)) {
+        const { linkedScript, dependencies } = linkImports(filename.endsWith('.ts') ? transpileTS(source) : source, filename, files, linkPackage)
         for (const path of dependencies) pending.add(path)
         imports[componentId(filename)] = moduleUrl(linkedScript) + '#' + encodeURIComponent(filename)
         continue
@@ -242,6 +243,37 @@ export function boot() {
       files.set(path, contents)
     },
   }
+  async function processFiles(mode: 'format' | 'lint' | 'fix', path?: string) {
+    const lintable = /\.(?:vue|[jt]s)$/
+    const supported = mode === 'format' ? /\.(?:vue|[jt]s|html|css|json)$/ : lintable
+    const mounted = files
+    const targets = path === undefined ? fs.listFiles().filter(name => supported.test(name)) : [path]
+    const originals = new Map(targets.map(name => {
+      if (!supported.test(name)) throw new Error(`Unsupported file for ${mode}: ${name}`)
+      return [name, fs.readFile(name)] as const
+    }))
+    const results = await lintFiles(Object.fromEntries([...originals].filter(([name]) => lintable.test(name))), mode !== 'lint')
+    const fixed = new Map(results.map(result => [result.path, result.text]))
+    const issues: (LintIssue & { path: string })[] = results.flatMap(result => result.issues.map(issue => ({ ...issue, path: result.path })))
+    const changes = new Map<string, string>()
+    const formatter = mode === 'format' ? await import('./formatter') : undefined
+    for (const [name, contents] of originals) {
+      let output = fixed.get(name) ?? contents
+      if (formatter) {
+        try {
+          output = await formatter.formatFile(name, output)
+        } catch (error) {
+          throw new Error(`${name}: ${error instanceof Error ? error.message : String(error)}`)
+        }
+      }
+      if (mode !== 'lint' && output !== contents) changes.set(name, output)
+    }
+    if (mode !== 'lint' && (mounted !== files || [...originals].some(([name, text]) => files.get(name) !== text))) {
+      throw new Error('Project files changed while processing. Try again.')
+    }
+    for (const [name, text] of changes) fs.writeFile(name, text)
+    return { changed: [...changes.keys()], issues }
+  }
   return {
     fs,
     install: (...specs: string[]) => packages.install(...specs),
@@ -250,6 +282,8 @@ export function boot() {
       files = new Map(Object.entries(project))
       packages = projectPackages(files)
     },
+    format: async (path?: string) => (await processFiles('format', path)).changed,
+    lint: (path?: string, fix = false) => processFiles(fix ? 'fix' : 'lint', path),
     run(command: 'build'): BuildResult {
       if (command !== 'build') {
         return { ok: false, diagnostics: [diagnostic(entry, `Unsupported command: ${command}`)] }

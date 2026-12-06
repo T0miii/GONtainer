@@ -85,7 +85,9 @@ function navigate(event: KeyboardEvent) {
         <h2 id="workspace-heading">Playground controls</h2>
         <dl class="workspace-guide">
           <dt>Files and tabs</dt>
-          <dd>Click the file icon on the left to expand or collapse the Explorer. Select a filename to open it, or use <strong>＋</strong> to create a Vue component or TypeScript file. Close a tab with <strong>×</strong> or press <kbd>Delete</kbd> on the focused tab. Reopen it from the Explorer to pick up your edits, even after closing the last tab.</dd>
+          <dd>Click the file icon on the left to expand or collapse the Explorer. Select a filename to open it, or use <strong>＋</strong> to create a Vue component, JavaScript file, or TypeScript file. Close a tab with <strong>×</strong> or press <kbd>Delete</kbd> on the focused tab. Reopen it from the Explorer to pick up your edits, even after closing the last tab.</dd>
+          <dt>Editor suggestions</dt>
+          <dd>Type or press <kbd>Ctrl</kbd> + <kbd>Space</kbd> to see completions. Inside a custom component tag, type <code>:</code> for its props or <code>@</code> for its events. Choose with the arrow keys and press <kbd>Tab</kbd> to insert.</dd>
           <dt>Editor and preview size</dt>
           <dd>Drag the divider toward the pane you want to shrink. You can also focus the divider and use the arrow keys. On narrow screens the preview sits below the editor, so drag up or down.</dd>
           <dt>Visible panels</dt>

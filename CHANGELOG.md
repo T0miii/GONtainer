@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Get Vue, JavaScript and TypeScript completions as you type. Accept a Vue API such as `ref` to insert its import, or type `:` and `@` on a custom component to see its props and events.
+- Find Vue template errors, TypeScript errors and Oxlint warnings before running a build. Select an entry in **Problems** to jump to the affected code, including prop bindings across component files.
+- Use **Format** or **Shift+Alt+F** to apply safe Oxlint fixes and format the active file. Run `oxlint`, `oxlint --fix` or `oxfmt` in the playground terminal, or call `lint()` and `format()` through the browser SDK.
+- Create and import local JavaScript modules alongside TypeScript files. The starter and new Vue components put `<script setup lang="ts">` first, followed by the template and styles.
+
 ## 0.2.1
 
 - Ship the changelog with the SDK so installed packages include their release history.

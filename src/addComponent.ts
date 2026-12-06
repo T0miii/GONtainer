@@ -2,13 +2,16 @@ import { babelParse, parse } from 'vue/compiler-sfc'
 import { entry } from './runtime'
 
 export function newComponent(name: string) {
-  return `<template>
+  return `<script setup lang="ts">
+const message: string = '${name}'
+</script>
+
+<template>
   <p>{{ message }}</p>
 </template>
 
-<script setup lang="ts">
-const message: string = '${name}'
-</script>
+<style>
+</style>
 `
 }
 
