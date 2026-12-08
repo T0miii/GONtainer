@@ -5,6 +5,7 @@ import { completionEdit } from './editor/completionEdit'
 import type { highlighter } from './highlight'
 
 const props = defineProps<{ path: string; complete: Complete; problems: Problem[] }>()
+const emit = defineEmits<{ run: [] }>()
 const source = defineModel<string>({ required: true })
 const input = ref<HTMLTextAreaElement>()
 const gutter = ref<HTMLElement>()
@@ -128,6 +129,14 @@ function accept(index: number) {
 
 function keydown(event: KeyboardEvent) {
   if (event.isComposing) return
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 's') {
+    event.preventDefault()
+    if (!event.repeat) {
+      dismiss()
+      emit('run')
+    }
+    return
+  }
   if (event.ctrlKey && event.code === 'Space') {
     event.preventDefault()
     suggest(true)
@@ -175,7 +184,7 @@ defineExpose({ focus: () => input.value?.focus(), selectRange })
       <textarea id="source" ref="input" v-model="source" :class="{ colored: lines }" :aria-label="path"
         :aria-controls="items.length ? 'source-suggestions' : undefined"
         :aria-activedescendant="items.length ? 'source-option-' + selected : undefined" aria-autocomplete="list"
-        aria-keyshortcuts="Control+Space" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off" @scroll="syncScroll" @input="onInput"
+        aria-keyshortcuts="Control+Space Control+S Meta+S" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off" @scroll="syncScroll" @input="onInput"
         @keydown="keydown" @blur="dismiss" @pointerdown="dismiss" @compositionstart="dismiss"></textarea>
       <pre ref="measure" class="measure" aria-hidden="true"></pre>
       <ul v-if="items.length" ref="list" id="source-suggestions" role="listbox" aria-label="Code suggestions"

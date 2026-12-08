@@ -226,3 +226,13 @@ Each [GitHub Release](https://github.com/T0miii/GONtainer/releases) has a versio
 2. Run `npm version patch --no-git-tag-version` (or use `minor` or `major`), add a `## x.y.z` entry to `CHANGELOG.md`, and push the manifest, lockfile, and changelog to `master`.
 3. Open [Release GONtainer](https://github.com/T0miii/GONtainer/actions/workflows/publish.yml), choose **Run workflow** on `master`, and follow the npm and GitHub jobs. Both use archives from one build. The GitHub job creates the scoped package and tagged release independently of npm approval.
 4. Check `npm view gontainer@latest version` and the repository’s **Releases** and **Packages** sections. If one destination failed, fix its configuration and choose **Re-run failed jobs** on the original run to reuse the same build. The publish steps check the checksum of any existing package version before accepting it as complete.
+
+### Share a reproduction
+
+Open the playground in a documentation example and choose **Fork** to open an independent copy in a new tab. Edit its files, run the example, then choose **Share → Copy link** and paste the link into a ticket. Each link captures the current files and installed package versions. Later edits need a new link. Preview interactions restart when the link opens, so include the steps to reproduce the interaction in the ticket.
+
+Fork keeps a private copy in the new tab. Share uploads an immutable snapshot (up to 512 KiB) and returns a short link such as `/#fork=2b60c985-be74-4cee-b3ff-141ded46de37`. Anyone with the link can read its files. Previous compressed links still open. Installed packages are fetched again when a recipient opens the link.
+
+**Hosting short links.** The Vite dev and preview servers include the snapshot API and store snapshots in the ignored `.gontainer-snapshots/` directory. Links created on localhost work on the same machine. To share across devices, use a publicly reachable playground and snapshot service.
+
+For GitHub Pages, run `npm run snapshots` on a Node host with persistent storage. Set `SNAPSHOT_DIR` to a persistent directory and `PLAYGROUND_ORIGIN` to the playground origin (for this repo, `https://t0miii.github.io`). The service listens on `127.0.0.1:8787` by default, configurable with `HOST` and `PORT`. Put it behind HTTPS with request rate limits and a storage quota. Set the GitHub Actions repository variable `VITE_SNAPSHOT_API` to its full endpoint, such as `https://snapshots.example.com/api/forks`, then rerun the Pages workflow. For same-origin hosting, proxy `/api/forks` and its subpaths to the service. Back up the snapshot directory to keep ticket links working.

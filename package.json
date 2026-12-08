@@ -1,6 +1,6 @@
 {
   "name": "gontainer",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "An embeddable browser sandbox for Vue and TypeScript",
   "repository": {
@@ -19,6 +19,8 @@
     "CHANGELOG.md",
     "dist",
     "src/assets/gontainer.svg",
+    "scripts/snapshots/server.mjs",
+    "scripts/snapshots/store.mjs",
     "docs/images/playground.jpg"
   ],
   "engines": {
@@ -26,6 +28,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "snapshots": "node scripts/snapshots/server.mjs",
     "build": "vue-tsc --noEmit && vite build && tsc -p tsconfig.sdk.json",
     "prepack": "npm run build",
     "preview": "vite preview"

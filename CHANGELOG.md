@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Fork a documentation example into a separate tab and edit it independently. Share an immutable snapshot of its files and installed package versions with a short link for a ticket.
+- Run the included snapshot service for a hosted playground, or try sharing locally with the dev or preview server. Existing compressed fork links still open.
+- Press Ctrl+S or Cmd+S in the editor to run the project and refresh its preview. Open Keyboard shortcuts at the bottom of the editor for the full list.
+
 ## 0.3.0
 
 - Get Vue, JavaScript and TypeScript completions as you type. Accept a Vue API such as `ref` to insert its import, or type `:` and `@` on a custom component to see its props and events.

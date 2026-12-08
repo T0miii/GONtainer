@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { entry } from './runtime'
-import { createVueSandbox } from './sandbox'
+import type { VueSandbox } from './sandbox'
+import { openDraft, publishFork } from './forks'
 import SourceEditor from './SourceEditor.vue'
 import { useEditorTools, type Problem } from './editor/completions'
 import FileSwitcher from './FileSwitcher.vue'
@@ -10,8 +11,50 @@ import PaneDivider from './PaneDivider.vue'
 import Terminal from './Terminal.vue'
 import { addToApp, newComponent } from './addComponent'
 
-const props = defineProps<{ files: Record<string, string>; inputExample: boolean }>()
-const runtime = createVueSandbox(props.files)
+const props = defineProps<{ runtime: VueSandbox; inputExample: boolean; shared: boolean; notice: string }>()
+const runtime = props.runtime
+const shareDialog = ref<HTMLDialogElement>()
+const shareInput = ref<HTMLInputElement>()
+const shareLink = ref('')
+const shareStatus = ref('')
+const shareError = ref('')
+const publishing = ref(false)
+function snapshot() {
+  shareError.value = ''
+  const files = Object.fromEntries(runtime.fs.listFiles().map(path => [path, runtime.fs.readFile(path)]))
+  return { files, packages: runtime.listPackages() }
+}
+function fork() {
+  try {
+    openDraft(snapshot())
+  } catch (error) {
+    shareError.value = String(error)
+  }
+}
+async function share() {
+  if (publishing.value) return
+  publishing.value = true
+  try {
+    shareLink.value = await publishFork(snapshot())
+    shareStatus.value = ''
+    shareDialog.value?.showModal()
+    shareInput.value?.select()
+  } catch (error) {
+    shareError.value = String(error)
+  } finally {
+    publishing.value = false
+  }
+}
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(shareLink.value)
+    shareStatus.value = 'Link copied.'
+  } catch {
+    shareInput.value?.focus()
+    shareInput.value?.select()
+    shareStatus.value = 'Copy the selected link using your keyboard.'
+  }
+}
 const paths = ref(runtime.fs.listFiles())
 const { complete, validate } = useEditorTools(() => Object.fromEntries(
   paths.value.filter(path => /\.(vue|[jt]s)$/.test(path)).map(path => [path, runtime.fs.readFile(path)]),
@@ -218,6 +261,22 @@ function run() {
 }
 
 const shortcut = navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'
+const shortcutDialog = ref<HTMLDialogElement>()
+const shortcuts = [
+  ['Code editor', [
+    [shortcut + '+S', 'Run and update the preview'],
+    ['Ctrl+Space', 'Show completions'],
+    ['↑ / ↓', 'Select a suggestion'],
+    ['Enter / Tab', 'Accept the selected suggestion'],
+    ['Esc', 'Dismiss suggestions'],
+    ['Shift+Alt+F', 'Format the active file'],
+  ]],
+  ['Playground', [[shortcut + '+Enter', 'Run the project'], ['Esc', 'Close this dialog']]],
+  ['File tabs', [['← / →', 'Switch files'], ['Home / End', 'First or last file'], ['Delete / Backspace', 'Close the focused tab']]],
+  ['New file', [['Enter', 'Create file'], ['Esc', 'Cancel']]],
+  ['Pane divider', [['← / → or ↑ / ↓', 'Resize along the divider axis'], ['Home / End', 'Minimum or maximum editor size']]],
+  ['Terminal', [['↑ / ↓', 'Browse command history'], ['Enter', 'Execute command']]],
+] as const
 function handleShortcut(event: KeyboardEvent) {
   if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
     event.preventDefault()
@@ -230,6 +289,20 @@ run()
 
 <template>
   <div class="app" @keydown="handleShortcut">
+    <dialog ref="shortcutDialog" class="shortcut-dialog" aria-labelledby="shortcuts-title" @keydown.stop>
+      <header><h2 id="shortcuts-title">Keyboard shortcuts</h2><form method="dialog"><button autofocus>Close</button></form></header>
+      <section v-for="[group, rows] in shortcuts" :key="group">
+        <h3>{{ group }}</h3>
+        <dl><div v-for="[keys, action] in rows" :key="keys"><dt>{{ action }}</dt><dd><kbd>{{ keys }}</kbd></dd></div></dl>
+      </section>
+    </dialog>
+    <dialog ref="shareDialog" class="shortcut-dialog share-dialog" aria-labelledby="share-title" @keydown.stop>
+      <header><h2 id="share-title">Share this example</h2><form method="dialog"><button autofocus>Close</button></form></header>
+      <p>Anyone with this link can open and edit a copy of the current project files.</p>
+      <input ref="shareInput" :value="shareLink" readonly aria-label="Project snapshot link" @focus="shareInput?.select()">
+      <button type="button" @click="copyLink">Copy link</button>
+      <span role="status">{{ shareStatus }}</span>
+    </dialog>
     <header class="masthead">
       <div class="brand"><img class="brandmark" src="./assets/gontainer.svg" width="32" height="32" alt="">GONtainer</div>
       <span class="brand-divider"></span><span class="product">Playground</span>
@@ -239,10 +312,15 @@ run()
 
     <main class="workspace">
       <div class="intro">
-        <div><h1>{{ inputExample ? 'Text input playground' : 'Component playground' }}</h1><p>Edit your Vue project and run it in the browser.</p></div>
-        <button class="run" @click="run"><span class="play" aria-hidden="true">▶</span>Run <kbd>{{ shortcut }} ↵</kbd></button>
+        <div><h1>{{ shared ? 'Forked playground' : inputExample ? 'Text input playground' : 'Component playground' }}</h1><p>Edit your Vue project and run it in the browser.</p></div>
+        <div class="project-actions">
+          <button type="button" title="Open an editable copy in a new tab" @click="fork">Fork</button>
+          <button type="button" :disabled="publishing" title="Save a snapshot and get a shareable link" @click="share">{{ publishing ? 'Sharing…' : 'Share' }}</button>
+          <button class="run" @click="run"><span class="play" aria-hidden="true">▶</span>Run <kbd>{{ shortcut }} ↵</kbd></button>
+        </div>
       </div>
 
+      <p v-if="shareError || notice" role="alert">{{ shareError || notice }}</p>
       <div class="panel-choices" role="group" aria-label="Visible panels">
         <span>Panels</span>
         <button v-for="panel in allPanels" :key="panel" type="button" :aria-pressed="visible.has(panel)"
@@ -258,6 +336,10 @@ run()
               <button type="button" aria-label="File explorer" :title="explorerOpen ? 'Collapse explorer' : 'Expand explorer'"
                 aria-controls="file-explorer" :aria-expanded="explorerOpen" @click="explorerOpen = !explorerOpen">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h7l4 4v11H8zM15 3v5h4M5 7H3v14h11v-1"/></svg>
+              </button>
+              <button type="button" class="shortcut-trigger" title="Keyboard shortcuts" aria-label="Keyboard shortcuts"
+                aria-haspopup="dialog" @click="shortcutDialog?.showModal()">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M5 9h2m2 0h2m2 0h2m2 0h2M5 12h2m2 0h2m2 0h2m2 0h2M7 15h10"/></svg>
               </button>
             </div>
             <FileExplorer v-show="explorerOpen" :paths="paths" :active-path="activePath" @open="pickFromExplorer" @create="showCreate" />
@@ -278,7 +360,7 @@ run()
                 <p v-if="createError" role="alert">{{ createError }}</p>
               </form>
               <p v-if="formatStatus" class="format-status" role="status">{{ formatStatus }}</p>
-              <SourceEditor v-if="activePath" :key="activePath" ref="editor" v-model="source" :path="activePath" :complete="complete" :problems="checking ? [] : problems.filter(p => p.path === activePath)" />
+              <SourceEditor v-if="activePath" :key="activePath" ref="editor" v-model="source" :path="activePath" :complete="complete" @run="run" :problems="checking ? [] : problems.filter(p => p.path === activePath)" />
               <p v-else class="empty-editor">Open a file from the Explorer to edit it.</p>
               <details class="problems" open>
                 <summary>Problems <span role="status">{{ checking ? 'Checking…' : validationFailure ? 'Check incomplete' : problems.length }}</span></summary>

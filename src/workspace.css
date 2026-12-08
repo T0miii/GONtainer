@@ -111,3 +111,19 @@ iframe { flex: 1; min-height: 0; width: 100%; border: 0; background: white; }
 .problems button:hover, .problems button:focus-visible { background: #35333e; }
 .problems strong { color: #ffc0a8; }
 .problems small { color: #bcb2ca; }
+.explorer-rail { display: flex; flex-direction: column; }
+.shortcut-trigger { margin-top: auto; }
+.shortcut-dialog { width: min(29rem, calc(100% - 2rem)); max-height: 85vh; padding: 1.25rem; border: 1px solid #494551; border-radius: 12px; color: #eeeaf5; background: #22232b; }
+.shortcut-dialog::backdrop { background: #14131cb3; }
+.shortcut-dialog header, .shortcut-dialog dl div { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; }
+.shortcut-dialog h2 { font-size: 1.2rem; }
+.shortcut-dialog h3 { margin: 1rem 0 .25rem; color: #cfb8fa; font-size: .9rem; }
+.shortcut-dialog dl, .shortcut-dialog dd { margin: 0; }
+.shortcut-dialog dl div { padding: .2rem 0; font-size: .85rem; }
+.shortcut-dialog kbd { font-family: var(--mono); white-space: nowrap; }
+.shortcut-dialog button { color: inherit; background: #393640; border: 1px solid #686372; border-radius: 4px; cursor: pointer; }
+.intro { flex-wrap: wrap; }
+.project-actions { display: flex; align-items: center; gap: .5rem; }
+.project-actions a, .project-actions button:not(.run) { background: white; color: #56416f; border: 1px solid var(--edge); border-radius: 8px; padding: 8px 12px; cursor: pointer; font: inherit; text-decoration: none; }
+.share-dialog p { margin: .8rem 0; }
+.share-dialog input { display: block; width: 100%; margin-bottom: .75rem; padding: .5rem; font: .85rem var(--mono); }

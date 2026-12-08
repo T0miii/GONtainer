@@ -1,9 +1,10 @@
+import snapshotPlugin from './scripts/snapshots/plugin.mjs'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
   base: './',
-  plugins: [vue()],
+  plugins: [vue(), snapshotPlugin],
   build: {
     license: { fileName: 'THIRD-PARTY-NOTICES.md' },
     rolldownOptions: {

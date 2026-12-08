@@ -25,6 +25,8 @@ jobs:
           node-version: '24'
       - run: npm ci
       - run: npm run build
+        env:
+          VITE_SNAPSHOT_API: ${{ vars.VITE_SNAPSHOT_API }}
       - uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: dist
