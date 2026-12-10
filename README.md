@@ -4,6 +4,11 @@
 
 <h1 align="center">GONtainer</h1>
 
+<p align="center">
+  <a href="https://github.com/T0miii/GONtainer/actions/workflows/validation.yml"><img src="https://github.com/T0miii/GONtainer/actions/workflows/validation.yml/badge.svg?branch=master" alt="Validation status"></a>
+  <a href="https://github.com/T0miii/GONtainer/actions/workflows/security.yml"><img src="https://github.com/T0miii/GONtainer/actions/workflows/security.yml/badge.svg?branch=master" alt="Security status"></a>
+</p>
+
 <p align="center">An embeddable Vue 3 and TypeScript playground that runs entirely in the browser.</p>
 
 <p align="center">
@@ -392,3 +397,7 @@ Fork keeps a private copy in the new tab. Share uploads an immutable snapshot (u
 **Hosting short links.** The standalone demo’s Vite dev and preview servers include an example snapshot API and store snapshots in the ignored `.gontainer-snapshots/` directory. Links created on localhost work on the same machine. To share across devices, use a publicly reachable playground and snapshot service.
 
 For GitHub Pages, run `npm run snapshots` from the demo repository on a Node host with persistent storage. Set `SNAPSHOT_DIR` to a persistent directory and `PLAYGROUND_ORIGIN` to the playground origin (for this repo, `https://t0miii.github.io`). The service listens on `127.0.0.1:8787` by default, configurable with `HOST` and `PORT`. Put it behind HTTPS with request rate limits and a storage quota. Set the GitHub Actions repository variable `VITE_SNAPSHOT_API` to its full endpoint, such as `https://snapshots.example.com/api/forks`, then rerun the Pages workflow. For same-origin hosting, proxy `/api/forks` and its subpaths to the service. Back up the snapshot directory to keep ticket links working.
+
+## Repository checks
+
+Validation type-checks and builds the library and runs the editor tests against the bundled workers. Security tests the standalone snapshot API and audits the lockfile, including development dependencies. High and critical npm advisories fail the check. Both workflows run on pull requests and pushes to master. The security workflow also runs weekly.
