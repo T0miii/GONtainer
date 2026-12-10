@@ -23,7 +23,7 @@
   <a href="https://www.npmjs.com/package/gontainer">npm</a>
 </p>
 
-![GONtainer showing App.vue beside its live text input. Entering “Gon” updates the character count to 3 / 32. The terminal and build log are visible below.](./docs/images/playground.jpg)
+![Text input demo with the file explorer, App.vue and TextInput.vue tabs, Format, Fork, Share and Run actions, and the interactive preview below the editor.](./docs/images/playground.jpg)
 
 Give readers a working copy of the Vue example they’re reading. They can open `App.vue`, change a value, and click **Run** to see it in the preview. If an edit breaks the template, the build log points to the error and the last working preview stays on screen.
 
@@ -209,7 +209,7 @@ Open the Local URL printed by Vite. After installation, `npm run dev` is the onl
 
 ## Embed in another application
 
-The [text input documentation demo](https://t0miii.github.io/GONtainer/docs/) shows a live Vue component and its highlighted source. Its **Playground** tab starts an independent GONtainer project with the same component in `/src/App.vue`. Switching back to **Code** keeps the editing session open. A new page load starts from the published example. Visit `/docs/` on the running demo or follow **Component docs** in the playground.
+The [text input documentation demo](https://t0miii.github.io/GONtainer/docs/) shows a live Vue component and its highlighted source. Its **Playground** tab starts an independent GONtainer project with `App.vue` importing the documented `TextInput.vue`. The page composes `GontainerWorkspace` and `GontainerPreview` to place the editable files above the live result. Switching back to **Code** keeps the editing session open. A new page load starts from the published example. Visit `/docs/` on the running demo or follow **Component docs** in the playground.
 
 Run `npm run build` and serve the **entire** `dist/` directory as static files, for example at `/gontainer/` on your site's origin. The full editor, terminal, and preview can be embedded in any HTML page.
 

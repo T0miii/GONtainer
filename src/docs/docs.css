@@ -32,7 +32,7 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px s
 .crumb span { margin-inline: 8px; color: #69786d; }
 h1 { margin-top: 16px; font-size: clamp(38px, 4.2vw, 59px); letter-spacing: -.06em; line-height: 1.06; font-weight: 600; }
 .lede { margin-top: 15px; color: #b8c2bb; font-size: clamp(16px, 1.6vw, 18px); }
-section { margin-top: 34px; scroll-margin-top: 20px; }
+.docs-layout > main > section { margin-top: 34px; scroll-margin-top: 20px; }
 h2 { font-size: 22px; font-weight: 580; letter-spacing: -.035em; margin-bottom: 12px; }
 .example-card { border: 1px solid #3b453e; border-radius: 12px; overflow: hidden; }
 .demo-stage { display: grid; align-items: center; min-height: 214px; padding: 25px; background-color: #19201b; background-image: radial-gradient(#38443b 1px, transparent 1px); background-size: 15px 15px; }
@@ -45,7 +45,6 @@ h2 { font-size: 22px; font-weight: 580; letter-spacing: -.035em; margin-bottom: 
 .filename { align-self: center; }
 .code-view { max-height: 340px; overflow: auto; background: #161a17; }
 .code-view pre { background: transparent !important; padding: 18px 22px; font: 13px/1.65 var(--mono); tab-size: 2; }
-#panel-Playground iframe { display: block; border: 0; width: 100%; height: clamp(650px, 82vh, 960px); background: #f6f6f8; }
 #usage p, #workspace p, .workspace-guide dd { color: #bbc6be; max-width: 76ch; }
 #usage code, #workspace code, #workspace kbd { background: #252d28; color: #cfdfd2; padding: 2px 5px; border-radius: 4px; overflow-wrap: anywhere; }
 .workspace-guide dt { font-weight: 600; }

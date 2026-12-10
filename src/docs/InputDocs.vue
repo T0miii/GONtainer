@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { defineAsyncComponent, onMounted, ref } from 'vue'
 import TextInput from './TextInput.vue'
 import example from './TextInput.vue?raw'
 import logo from '../assets/gontainer.svg'
 import './docs.css'
 
+const InputWorkspace = defineAsyncComponent(() => import('./InputWorkspace.vue'))
 const tabs = ['Code', 'Playground'] as const
 type Tab = typeof tabs[number]
 const active = ref<Tab>('Code')
@@ -66,20 +67,20 @@ function navigate(event: KeyboardEvent) {
                 <span aria-hidden="true">{{ tab === 'Code' ? '‹/›' : '▷' }}</span> {{ tab }}
               </button>
             </div>
-            <span v-if="active === 'Code'" class="filename">App.vue</span>
+            <span v-if="active === 'Code'" class="filename">TextInput.vue</span>
           </div>
           <div v-show="active === 'Code'" id="panel-Code" role="tabpanel" aria-labelledby="tab-Code" tabindex="0" class="code-view">
             <div v-if="markup" v-html="markup"></div>
             <pre v-else><code>{{ example }}</code></pre>
           </div>
           <div v-show="active === 'Playground'" id="panel-Playground" role="tabpanel" aria-labelledby="tab-Playground">
-            <iframe v-if="started" src="../?example=text-input&amp;theme=dark" title="Text input playground"></iframe>
+            <InputWorkspace v-if="started" />
           </div>
         </div>
       </section>
       <section id="usage" aria-labelledby="usage-heading">
         <h2 id="usage-heading">Usage</h2>
-        <p>Type a display name to update the count. The input binds to <code>name</code> with <code>v-model</code>. To try a different character limit, open the Playground tab, change <code>limit</code> in <code>App.vue</code>, and click <strong>Run</strong>.</p>
+        <p>Type a display name to update the count. The input binds to <code>name</code> with <code>v-model</code>. To try a different character limit, open the Playground tab, change <code>limit</code> in <code>TextInput.vue</code>, and click <strong>Run</strong>.</p>
       </section>
       <section id="workspace" aria-labelledby="workspace-heading">
         <h2 id="workspace-heading">Playground controls</h2>
@@ -88,13 +89,9 @@ function navigate(event: KeyboardEvent) {
           <dd>Click the file icon on the left to expand or collapse the Explorer. Select a filename to open it, or use <strong>＋</strong> to create a Vue component, JavaScript file, or TypeScript file. Close a tab with <strong>×</strong> or press <kbd>Delete</kbd> on the focused tab. Reopen it from the Explorer to pick up your edits, even after closing the last tab.</dd>
           <dt>Editor suggestions</dt>
           <dd>Type or press <kbd>Ctrl</kbd> + <kbd>Space</kbd> to see completions. Inside a custom component tag, type <code>:</code> for its props or <code>@</code> for its events. Choose with the arrow keys and press <kbd>Tab</kbd> to insert.</dd>
-          <dt>Editor and preview size</dt>
-          <dd>Drag the divider toward the pane you want to shrink. You can also focus the divider and use the arrow keys. On narrow screens the preview sits below the editor, so drag up or down.</dd>
-          <dt>Visible panels</dt>
-          <dd>Use <strong>Panels</strong> to show or hide the editor, preview, terminal, and build log independently. Turning a panel back on restores its state for this session.</dd>
+          <dt>Fork and share</dt>
+          <dd>Use <strong>Fork</strong> to open your edited files in the standalone playground. Use <strong>Share</strong> to create a snapshot link when a snapshot service is configured.</dd>
         </dl>
-        <p>For an embedded example, add <code>?panels=editor,preview&amp;explorer=collapsed</code> to the playground URL.
-          <a href="../?example=text-input&amp;panels=editor,preview&amp;explorer=collapsed">Try the two-panel layout</a>.</p>
       </section>
     </main>
     <nav class="outline" aria-label="On this page">
