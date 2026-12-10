@@ -401,3 +401,7 @@ For GitHub Pages, run `npm run snapshots` from the demo repository on a Node hos
 ## Repository checks
 
 Validation type-checks and builds the library and runs the editor tests against the bundled workers. Security tests the standalone snapshot API and audits the lockfile, including development dependencies. High and critical npm advisories fail the check. Both workflows run on pull requests and pushes to master. The security workflow also runs weekly.
+
+## License
+
+GONtainer is distributed under the [MIT License](./LICENSE).
