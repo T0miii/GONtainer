@@ -215,7 +215,7 @@ export default Object.assign(options, { render })`)
   return { ok: true, preview: { srcdoc: previewDocument(project.page, imports, styles.join('\n')) } }
 }
 
-function projectPackages(files: Map<string, string>) {
+function projectPackages(files: Map<string, string>, notify: (path: string) => void) {
   return createPackageStore(added => {
     const contents = files.get('/package.json')
     if (contents === undefined) return
@@ -223,6 +223,7 @@ function projectPackages(files: Map<string, string>) {
       const manifest = JSON.parse(contents)
       manifest.dependencies = { ...manifest.dependencies, ...added }
       files.set('/package.json', JSON.stringify(manifest, null, 2) + '\n')
+      notify('/package.json')
     } catch (error) {
       throw new Error(`/package.json: ${error instanceof Error ? error.message : error}`)
     }
@@ -231,8 +232,14 @@ function projectPackages(files: Map<string, string>) {
 
 export function boot() {
   let files = new Map<string, string>()
-  let packages = projectPackages(files)
+  const listeners = new Set<(path?: string) => void>()
+  function notify(path?: string) { for (const listener of listeners) listener(path) }
+  let packages = projectPackages(files, notify)
   const fs = {
+    onChange(listener: (path?: string) => void) {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
     listFiles: () => [...files.keys()],
     readFile(path: string) {
       const contents = files.get(path)
@@ -241,6 +248,7 @@ export function boot() {
     },
     writeFile(path: string, contents: string) {
       files.set(path, contents)
+      notify(path)
     },
   }
   async function processFiles(mode: 'format' | 'lint' | 'fix', path?: string) {
@@ -280,7 +288,8 @@ export function boot() {
     listPackages: () => packages.list(),
     mount(project: Record<string, string>) {
       files = new Map(Object.entries(project))
-      packages = projectPackages(files)
+      packages = projectPackages(files, notify)
+      notify()
     },
     format: async (path?: string) => (await processFiles('format', path)).changed,
     lint: (path?: string, fix = false) => processFiles(fix ? 'fix' : 'lint', path),

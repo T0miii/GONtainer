@@ -1,5 +1,6 @@
 import { babelParse, parse } from 'vue/compiler-sfc'
-import { entry } from './runtime'
+import type { VueSandbox } from './sandbox'
+const entry = '/src/App.vue'
 
 export function newComponent(name: string) {
   return `<script setup lang="ts">
@@ -73,4 +74,17 @@ export function addToApp(source: string, name: string) {
     source = source.slice(0, edit.start) + edit.text + source.slice(edit.end)
   }
   return source
+}
+
+export function createSourceFile(sandbox: VueSandbox, filename: string, insertInApp = true) {
+  const name = filename.trim().replace(/\.vue$/, '')
+  const module = /\.[jt]s$/.test(name)
+  if (!(module ? /^[A-Za-z][\w-]*\.[jt]s$/ : /^[A-Z][A-Za-z0-9]*$/).test(name))
+    throw new Error('Use a component name like CounterCard or a module filename like utils.ts.')
+  const path = module ? '/src/' + name : '/src/' + name + '.vue'
+  if (sandbox.fs.listFiles().includes(path)) throw new Error(path + ' already exists.')
+  if (!module && insertInApp) sandbox.fs.writeFile(entry, addToApp(sandbox.fs.readFile(entry), name))
+  const annotation = path.endsWith('.ts') ? ': string' : ''
+  sandbox.fs.writeFile(path, module ? `export const message${annotation} = 'Hello'\n` : newComponent(name))
+  return path
 }

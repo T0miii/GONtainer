@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 
+const props = defineProps<{ controls?: string }>()
 const ratio = defineModel<number>({ required: true })
-const direction = window.matchMedia('(max-width: 760px)')
-const stacked = ref(direction.matches)
-function updateDirection() { stacked.value = direction.matches }
-onMounted(() => direction.addEventListener('change', updateDirection))
-onUnmounted(() => direction.removeEventListener('change', updateDirection))
+const direction = typeof window !== 'undefined' ? window.matchMedia('(max-width: 760px)') : undefined
+const stacked = ref(direction?.matches ?? false)
+function updateDirection() { stacked.value = direction?.matches ?? false }
+onMounted(() => direction?.addEventListener('change', updateDirection))
+onUnmounted(() => direction?.removeEventListener('change', updateDirection))
 
 const dragging = ref(false)
 let offset = 0
@@ -40,7 +41,17 @@ function navigate(event: KeyboardEvent) {
 </script>
 <template>
   <div class="divider" :class="{ dragging }" role="separator" aria-label="Resize editor and preview"
-    aria-controls="source-pane preview-pane" :aria-orientation="stacked ? 'horizontal' : 'vertical'"
+    :aria-controls="props.controls" :aria-orientation="stacked ? 'horizontal' : 'vertical'"
     :aria-valuenow="ratio" :aria-valuetext="ratio + '% editor'" :aria-valuemin="20" :aria-valuemax="80" tabindex="0"
     @pointerdown="start" @pointermove="move" @lostpointercapture="dragging = false" @keydown="navigate" />
 </template>
+
+<style scoped>
+.divider { display: grid; place-items: center; flex: 0 0 16px; touch-action: none; user-select: none; cursor: col-resize; }
+.divider::after { content: ''; width: 4px; height: 38px; border-radius: 5px; background: var(--gontainer-border, GrayText); }
+.divider:hover::after, .divider:focus-visible::after, .divider.dragging::after { background: var(--gontainer-accent, Highlight); }
+@media (max-width: 760px) {
+  .divider { cursor: row-resize; }
+  .divider::after { width: 38px; height: 4px; }
+}
+</style>

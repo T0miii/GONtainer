@@ -7,6 +7,6 @@
     "declaration": true,
     "emitDeclarationOnly": true
   },
-  "files": ["src/sandbox.ts"],
+  "files": ["src/sandbox.ts", "src/editor.ts"],
   "include": []
 }

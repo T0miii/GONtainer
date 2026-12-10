@@ -1,15 +1,20 @@
 <script setup lang="ts">
+import EditorRail from './EditorRail.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { entry } from './runtime'
 import type { VueSandbox } from './sandbox'
 import { openDraft, publishFork } from './forks'
+import { snapshotProject } from './snapshot'
+import GontainerShortcuts from './GontainerShortcuts.vue'
+import EditorActions from './EditorActions.vue'
+import { dark, mode } from './playgroundTheme'
 import SourceEditor from './SourceEditor.vue'
 import { useEditorTools, type Problem } from './editor/completions'
 import FileSwitcher from './FileSwitcher.vue'
 import FileExplorer from './FileExplorer.vue'
 import PaneDivider from './PaneDivider.vue'
 import Terminal from './Terminal.vue'
-import { addToApp, newComponent } from './addComponent'
+import { createSourceFile } from './addComponent'
 
 const props = defineProps<{ runtime: VueSandbox; inputExample: boolean; shared: boolean; notice: string }>()
 const runtime = props.runtime
@@ -21,8 +26,7 @@ const shareError = ref('')
 const publishing = ref(false)
 function snapshot() {
   shareError.value = ''
-  const files = Object.fromEntries(runtime.fs.listFiles().map(path => [path, runtime.fs.readFile(path)]))
-  return { files, packages: runtime.listPackages() }
+  return snapshotProject(runtime)
 }
 function fork() {
   try {
@@ -58,7 +62,7 @@ async function copyLink() {
 const paths = ref(runtime.fs.listFiles())
 const { complete, validate } = useEditorTools(() => Object.fromEntries(
   paths.value.filter(path => /\.(vue|[jt]s)$/.test(path)).map(path => [path, runtime.fs.readFile(path)]),
-))
+), async () => new Worker(new URL('./editor/completions.worker.ts', import.meta.url), { type: 'module' }))
 const openPaths = ref([entry])
 const activePath = ref(entry)
 const source = ref(runtime.fs.readFile(entry))
@@ -73,6 +77,7 @@ const panelNames = { editor: 'Editor', preview: 'Preview', terminal: 'Terminal',
 type Panel = keyof typeof panelNames
 const allPanels = Object.keys(panelNames) as Panel[]
 const options = new URLSearchParams(location.search)
+const embedded = options.has('embed') ? options.get('embed') !== 'false' : window.parent !== window
 const requested = options.get('panels')?.split(',').map(name => name.trim())
 const selected = allPanels.filter(panel => requested?.includes(panel))
 const visible = ref(new Set(selected.length || options.get('panels') === '' ? selected : allPanels))
@@ -203,28 +208,12 @@ function showCreate() {
 const isModule = computed(() => /\.[jt]s$/.test(componentName.value.trim()))
 
 function createFile() {
-  const name = componentName.value.trim().replace(/\.vue$/, '')
-  const path = isModule.value ? `/src/${name}` : `/src/${name}.vue`
-  const validName = isModule.value ? /^[A-Za-z][\w-]*\.[jt]s$/ : /^[A-Z][A-Za-z0-9]*$/
-  if (!validName.test(name)) {
-    createError.value = 'Use a Vue component name like CounterCard or a module filename like utils.js or utils.ts.'
-    return
-  }
-  if (paths.value.includes(path)) {
-    createError.value = `${path} already exists.`
-    return
-  }
-  try {
-    if (!isModule.value && insertInApp.value) {
-      const updated = addToApp(runtime.fs.readFile(entry), name)
-      runtime.fs.writeFile(entry, updated)
-    }
-  } catch (error) {
+  let path: string
+  try { path = createSourceFile(runtime, componentName.value, insertInApp.value) }
+  catch (error) {
     createError.value = error instanceof Error ? error.message : String(error)
     return
   }
-  const annotation = path.endsWith('.ts') ? ': string' : ''
-  runtime.fs.writeFile(path, isModule.value ? `export const message${annotation} = 'Hello'\n` : newComponent(name))
   paths.value.push(path)
   openPaths.value.push(path)
   activePath.value = path
@@ -260,23 +249,7 @@ function run() {
   return text
 }
 
-const shortcut = navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'
-const shortcutDialog = ref<HTMLDialogElement>()
-const shortcuts = [
-  ['Code editor', [
-    [shortcut + '+S', 'Run and update the preview'],
-    ['Ctrl+Space', 'Show completions'],
-    ['↑ / ↓', 'Select a suggestion'],
-    ['Enter / Tab', 'Accept the selected suggestion'],
-    ['Esc', 'Dismiss suggestions'],
-    ['Shift+Alt+F', 'Format the active file'],
-  ]],
-  ['Playground', [[shortcut + '+Enter', 'Run the project'], ['Esc', 'Close this dialog']]],
-  ['File tabs', [['← / →', 'Switch files'], ['Home / End', 'First or last file'], ['Delete / Backspace', 'Close the focused tab']]],
-  ['New file', [['Enter', 'Create file'], ['Esc', 'Cancel']]],
-  ['Pane divider', [['← / → or ↑ / ↓', 'Resize along the divider axis'], ['Home / End', 'Minimum or maximum editor size']]],
-  ['Terminal', [['↑ / ↓', 'Browse command history'], ['Enter', 'Execute command']]],
-] as const
+const shortcutDialog = ref<InstanceType<typeof GontainerShortcuts>>()
 function handleShortcut(event: KeyboardEvent) {
   if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
     event.preventDefault()
@@ -288,14 +261,8 @@ run()
 </script>
 
 <template>
-  <div class="app" @keydown="handleShortcut">
-    <dialog ref="shortcutDialog" class="shortcut-dialog" aria-labelledby="shortcuts-title" @keydown.stop>
-      <header><h2 id="shortcuts-title">Keyboard shortcuts</h2><form method="dialog"><button autofocus>Close</button></form></header>
-      <section v-for="[group, rows] in shortcuts" :key="group">
-        <h3>{{ group }}</h3>
-        <dl><div v-for="[keys, action] in rows" :key="keys"><dt>{{ action }}</dt><dd><kbd>{{ keys }}</kbd></dd></div></dl>
-      </section>
-    </dialog>
+  <div class="app" :class="{ embedded }" @keydown="handleShortcut">
+    <GontainerShortcuts ref="shortcutDialog" />
     <dialog ref="shareDialog" class="shortcut-dialog share-dialog" aria-labelledby="share-title" @keydown.stop>
       <header><h2 id="share-title">Share this example</h2><form method="dialog"><button autofocus>Close</button></form></header>
       <p>Anyone with this link can open and edit a copy of the current project files.</p>
@@ -303,7 +270,7 @@ run()
       <button type="button" @click="copyLink">Copy link</button>
       <span role="status">{{ shareStatus }}</span>
     </dialog>
-    <header class="masthead">
+    <header v-if="!embedded" class="masthead">
       <div class="brand"><img class="brandmark" src="./assets/gontainer.svg" width="32" height="32" alt="">GONtainer</div>
       <span class="brand-divider"></span><span class="product">Playground</span>
       <a v-if="!inputExample" class="docs-link" href="./docs/">Component docs</a>
@@ -311,13 +278,8 @@ run()
     </header>
 
     <main class="workspace">
-      <div class="intro">
+      <div v-if="!embedded" class="intro">
         <div><h1>{{ shared ? 'Forked playground' : inputExample ? 'Text input playground' : 'Component playground' }}</h1><p>Edit your Vue project and run it in the browser.</p></div>
-        <div class="project-actions">
-          <button type="button" title="Open an editable copy in a new tab" @click="fork">Fork</button>
-          <button type="button" :disabled="publishing" title="Save a snapshot and get a shareable link" @click="share">{{ publishing ? 'Sharing…' : 'Share' }}</button>
-          <button class="run" @click="run"><span class="play" aria-hidden="true">▶</span>Run <kbd>{{ shortcut }} ↵</kbd></button>
-        </div>
       </div>
 
       <p v-if="shareError || notice" role="alert">{{ shareError || notice }}</p>
@@ -325,6 +287,11 @@ run()
         <span>Panels</span>
         <button v-for="panel in allPanels" :key="panel" type="button" :aria-pressed="visible.has(panel)"
           @click="togglePanel(panel)">{{ panelNames[panel] }}</button>
+        <label class="theme-choice">Theme
+          <select v-model="mode" aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+        </label>
+        <EditorActions v-if="!visible.has('editor')" :can-format="!!activePath" :formatting="formatting" :publishing="publishing"
+                  @format="formatActiveFile" @fork="fork" @share="share" @run="run" />
       </div>
       <div v-if="!visible.size" class="empty-panes">Choose a panel above to show it.</div>
       <div class="panes" :style="{ '--editor-share': editorPercent, '--preview-share': 100 - editorPercent }">
@@ -332,22 +299,14 @@ run()
           :class="{ split: visible.has('editor') && visible.has('preview') }">
           <section v-show="visible.has('editor')" id="source-pane" ref="editorPane" class="pane editor-pane"
             @keydown.alt.shift.f.prevent="formatActiveFile" aria-label="Source editor">
-            <div class="explorer-rail">
-              <button type="button" aria-label="File explorer" :title="explorerOpen ? 'Collapse explorer' : 'Expand explorer'"
-                aria-controls="file-explorer" :aria-expanded="explorerOpen" @click="explorerOpen = !explorerOpen">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h7l4 4v11H8zM15 3v5h4M5 7H3v14h11v-1"/></svg>
-              </button>
-              <button type="button" class="shortcut-trigger" title="Keyboard shortcuts" aria-label="Keyboard shortcuts"
-                aria-haspopup="dialog" @click="shortcutDialog?.showModal()">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M5 9h2m2 0h2m2 0h2m2 0h2M5 12h2m2 0h2m2 0h2m2 0h2M7 15h10"/></svg>
-              </button>
-            </div>
-            <FileExplorer v-show="explorerOpen" :paths="paths" :active-path="activePath" @open="pickFromExplorer" @create="showCreate" />
+            <EditorRail :expanded="explorerOpen" explorer-id="file-explorer" shortcuts
+              @toggle="explorerOpen = !explorerOpen" @shortcuts="shortcutDialog?.open()" />
+            <FileExplorer id="file-explorer" creatable v-show="explorerOpen" :paths="paths" :active-path="activePath" @open="pickFromExplorer" @create="showCreate" />
             <div class="editor-column">
-              <div v-if="openPaths.length" class="panel-head dark">
-                <FileSwitcher :paths="openPaths" :active-path="activePath" @open="openFile" @close="closeFile" />
-                <button class="format-file" type="button" title="Format active file (Shift+Alt+F)"
-                  :disabled="formatting" @click="formatActiveFile">{{ formatting ? 'Formatting…' : 'Format' }}</button>
+              <div class="panel-head dark editor-toolbar">
+                <FileSwitcher panel-id="editor-panel" v-if="openPaths.length" :paths="openPaths" :active-path="activePath" @open="openFile" @close="closeFile" />
+                <EditorActions :can-format="!!activePath" :formatting="formatting" :publishing="publishing"
+                  @format="formatActiveFile" @fork="fork" @share="share" @run="run" />
               </div>
               <form v-if="creating" class="create-file" @submit.prevent="createFile" @keydown.esc="creating = false">
                 <label for="component-name">File name</label>
@@ -360,7 +319,7 @@ run()
                 <p v-if="createError" role="alert">{{ createError }}</p>
               </form>
               <p v-if="formatStatus" class="format-status" role="status">{{ formatStatus }}</p>
-              <SourceEditor v-if="activePath" :key="activePath" ref="editor" v-model="source" :path="activePath" :complete="complete" @run="run" :problems="checking ? [] : problems.filter(p => p.path === activePath)" />
+              <SourceEditor :dark="dark" v-if="activePath" :key="activePath" ref="editor" v-model="source" :path="activePath" :complete="complete" @run="run" :problems="checking ? [] : problems.filter(p => p.path === activePath)" />
               <p v-else class="empty-editor">Open a file from the Explorer to edit it.</p>
               <details class="problems" open>
                 <summary>Problems <span role="status">{{ checking ? 'Checking…' : validationFailure ? 'Check incomplete' : problems.length }}</span></summary>
@@ -376,7 +335,7 @@ run()
               </details>
             </div>
           </section>
-          <PaneDivider v-if="visible.has('editor') && visible.has('preview')" v-model="editorPercent" />
+          <PaneDivider controls="source-pane preview-pane" v-if="visible.has('editor') && visible.has('preview')" v-model="editorPercent" />
           <section v-show="visible.has('preview')" id="preview-pane" class="pane preview-pane" aria-labelledby="preview-title">
             <div class="panel-head">
               <h2 id="preview-title"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8m-4-3v3"/></svg>Preview</h2>

@@ -15,21 +15,26 @@ export type Complete = (path: string, offset: number) => Promise<Suggestion[]>
 export interface Problem { path: string; start: number; end: number; origin: string; message: string }
 export interface ValidationRequest { id: number; validate: true; files: Record<string, string>; packages: string[] }
 
-export function useEditorTools(files: () => Record<string, string>) {
+export function useEditorTools(files: () => Record<string, string>, createWorker: () => Promise<Worker>) {
   let worker: Worker | undefined
+  let starting: Promise<Worker> | undefined
+  let closed = false
   let id = 0
   type Reply = CompletionResponse | { id: number; problems: Problem[] } | { id: number; error: string }
   const handlers = new Map<number, (reply: Reply) => void>()
   function dispose() {
     worker?.terminate()
     worker = undefined
+    starting = undefined
     for (const [id, handler] of handlers) handler({ id, error: 'The editor worker stopped.' })
     handlers.clear()
   }
-  onBeforeUnmount(dispose)
-  function request(data: CompletionRequest | ValidationRequest) {
+  onBeforeUnmount(() => { closed = true; dispose() })
+  async function request(data: CompletionRequest | ValidationRequest) {
     if (!worker) {
-      worker = new Worker(new URL('./completions.worker.ts', import.meta.url), { type: 'module' })
+      starting ??= createWorker().catch(error => { starting = undefined; throw error })
+      worker = await starting
+      if (closed) { dispose(); return { id: data.id, error: 'The editor was closed.' } as Reply }
       worker.onmessage = ({ data }: MessageEvent<Reply>) => {
         handlers.get(data.id)?.(data)
         handlers.delete(data.id)

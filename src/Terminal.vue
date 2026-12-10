@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, useId } from 'vue'
 
 const props = defineProps<{
   install: (...packages: string[]) => Promise<string[]>
@@ -9,6 +9,7 @@ const props = defineProps<{
   build: () => string
 }>()
 
+const id = useId()
 const command = ref('')
 const busy = ref(false)
 const output = ref<{ kind: 'command' | 'result' | 'error'; text: string }[]>([])
@@ -75,9 +76,9 @@ async function submit() {
 </script>
 
 <template>
-  <section class="terminal" aria-labelledby="terminal-title">
+  <section class="terminal" :aria-labelledby="id + '-title'">
     <div class="panel-head dark">
-      <h2 id="terminal-title"><span class="terminal-icon" aria-hidden="true">›_</span>Terminal</h2>
+      <h2 :id="id + '-title'"><span class="terminal-icon" aria-hidden="true">›_</span>Terminal</h2>
       <span class="meta">~/app</span>
     </div>
     <div ref="transcript" class="transcript" role="log" aria-label="Terminal output" aria-live="polite">
@@ -85,8 +86,8 @@ async function submit() {
       <div v-for="(line, index) in output" :key="index" :class="line.kind">{{ line.text }}</div>
     </div>
     <form class="prompt" @submit.prevent="submit">
-      <label for="terminal-command" aria-label="Terminal command">$</label>
-      <input id="terminal-command" ref="input" v-model="command" aria-label="Terminal command"
+      <label :for="id + '-command'" aria-label="Terminal command">$</label>
+      <input :id="id + '-command'" ref="input" v-model="command" aria-label="Terminal command"
         :placeholder="busy ? 'Working…' : 'Enter a command'" :readonly="busy" spellcheck="false"
         autocomplete="off" autocapitalize="off" @keydown.up.prevent="recall(-1)" @keydown.down.prevent="recall(1)">
       <button type="submit" :disabled="busy || !command.trim()" aria-label="Execute command">Enter ↵</button>
@@ -95,18 +96,18 @@ async function submit() {
 </template>
 
 <style scoped>
-.terminal { min-width: 0; overflow: hidden; color: #e4dcef; border: 1px solid #292a33; border-radius: 12px; background: #22232b; }
-.terminal-icon { color: #9adeb0; font: bold 1.15rem var(--mono); }
-.transcript, .prompt { font: .85rem/1.6 var(--mono); }
+.terminal { min-width: 0; overflow: hidden; color: var(--gontainer-text); border: 1px solid var(--gontainer-border); border-radius: 12px; background: var(--gontainer-surface); }
+.terminal-icon { color: light-dark(#24653b, #9adeb0); font: bold 1.15rem var(--mono, ui-monospace, monospace); }
+.transcript, .prompt { font: .85rem/1.6 var(--mono, ui-monospace, monospace); }
 .transcript { height: 6rem; padding: 10px 16px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
-.transcript p, .result { color: #c7c3d1; }
-code { color: #efe7ff; font: inherit; }
-.command { color: #cab5ff; }
-.error { color: #ffbeb6; }
-.prompt { display: flex; align-items: center; gap: .6rem; padding: 7px 12px 7px 16px; border-top: 1px solid #3c3a45; }
-.prompt label { color: #9adeb0; }
-.prompt input { min-width: 0; flex: 1; background: transparent; border: 0; color: white; font: inherit; }
-.prompt input::placeholder { color: #b4aebe; }
-.prompt button { background: #393640; color: #f0ebf9; border: 1px solid #686372; border-radius: 4px; padding: 2px 6px; cursor: pointer; font: inherit; }
+.transcript p, .result { color: var(--gontainer-muted); }
+code { color: var(--gontainer-text); font: inherit; }
+.command { color: var(--gontainer-accent); }
+.error { color: light-dark(#a23831, #ffbeb6); }
+.prompt { display: flex; align-items: center; gap: .6rem; padding: 7px 12px 7px 16px; border-top: 1px solid var(--gontainer-border); }
+.prompt label { color: light-dark(#24653b, #9adeb0); }
+.prompt input { min-width: 0; flex: 1; background: transparent; border: 0; color: var(--gontainer-text); font: inherit; }
+.prompt input::placeholder { color: var(--gontainer-muted); }
+.prompt button { background: var(--gontainer-toolbar); color: var(--gontainer-text); border: 1px solid var(--gontainer-border); border-radius: 4px; padding: 2px 6px; cursor: pointer; font: inherit; }
 .prompt button:disabled { opacity: .55; cursor: default; }
 </style>

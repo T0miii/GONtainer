@@ -73,7 +73,7 @@ function navigate(event: KeyboardEvent) {
             <pre v-else><code>{{ example }}</code></pre>
           </div>
           <div v-show="active === 'Playground'" id="panel-Playground" role="tabpanel" aria-labelledby="tab-Playground">
-            <iframe v-if="started" src="../?example=text-input" title="Text input playground"></iframe>
+            <iframe v-if="started" src="../?example=text-input&amp;theme=dark" title="Text input playground"></iframe>
           </div>
         </div>
       </section>

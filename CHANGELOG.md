@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- Embed a Vue workspace with file navigation and closable tabs, or compose your own layout from the editor, toolbar, preview, terminal, build log and other exports in `gontainer/editor`.
+- Configure panels, toolbar actions and theme variables to fit your documentation. The embedded playground hides its page header and keeps Run within reach on narrow layouts.
+- Handle Fork and Share in your app. Both callbacks receive the mounted files and installed package versions. Validate saved projects on the server with `gontainer/snapshot` and reopen them in the browser with `restoreProject()`.
+
+Try the [live playground](https://t0miii.github.io/GONtainer/) or open the [text input documentation example](https://t0miii.github.io/GONtainer/docs/).
+
 ## 0.4.0
 
 - Fork a documentation example into a separate tab and edit it independently. Share an immutable snapshot of its files and installed package versions with a short link for a ticket.

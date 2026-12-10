@@ -8,10 +8,10 @@ export default defineConfig({
   build: {
     license: { fileName: 'THIRD-PARTY-NOTICES.md' },
     rolldownOptions: {
-      input: { playground: 'index.html', docs: 'docs/index.html', gontainer: 'src/sandbox.ts' },
+      input: { playground: 'index.html', docs: 'docs/index.html', gontainer: 'src/sandbox.ts', snapshot: 'src/snapshot.ts' },
       preserveEntrySignatures: 'strict',
       output: {
-        entryFileNames: chunk => chunk.name === 'gontainer' ? 'gontainer.js' : 'assets/[name]-[hash].js',
+        entryFileNames: chunk => ['gontainer', 'snapshot'].includes(chunk.name) ? '[name].js' : 'assets/[name]-[hash].js',
       },
     },
   },

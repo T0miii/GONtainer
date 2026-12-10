@@ -1,26 +1,28 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type { Complete, Suggestion, Problem } from './editor/completions'
 import { completionEdit } from './editor/completionEdit'
 import type { highlighter } from './highlight'
 
-const props = defineProps<{ path: string; complete: Complete; problems: Problem[] }>()
+const props = withDefaults(defineProps<{ instanceId?: string; dark: boolean; path: string; highlight?: boolean; complete?: Complete; problems: Problem[] }>(), { highlight: true })
 const emit = defineEmits<{ run: [] }>()
 const source = defineModel<string>({ required: true })
 const input = ref<HTMLTextAreaElement>()
 const gutter = ref<HTMLElement>()
 const paint = ref<HTMLElement>()
 const engine = shallowRef<Awaited<typeof highlighter>>()
-onMounted(async () => {
+onMounted(() => watch(() => props.highlight !== false, async enabled => {
+  if (!enabled || engine.value) return
   // Plain text remains editable while the bundled grammar initializes.
   engine.value = await (await import('./highlight')).highlighter
-})
+}, { immediate: true }))
 
+const elementId = (name: string) => props.instanceId ? props.instanceId + '-' + name : name
 const numbers = computed(() => source.value.split('\n').map((_, i) => i + 1).join('\n'))
 const languages: Record<string, string> = { js: 'javascript', ts: 'typescript', html: 'html', json: 'json', vue: 'vue' }
-const lines = computed(() => engine.value?.codeToTokens(source.value, {
+const lines = computed(() => props.highlight === false ? undefined : engine.value?.codeToTokens(source.value, {
   lang: languages[props.path.split('.').pop()!] || 'text',
-  theme: 'dark-plus',
+  theme: props.dark ? 'dark-plus' : 'light-plus',
 }).tokens)
 
 // Split only intersecting syntax tokens so the underline follows the exact
@@ -92,14 +94,14 @@ function positionMenu() {
 function suggest(manual = false) {
   dismiss()
   const box = input.value
-  if (!box || !/\.(vue|[jt]s)$/.test(props.path) || box.selectionStart !== box.selectionEnd) return
+  if (!props.complete || !box || !/\.(vue|[jt]s)$/.test(props.path) || box.selectionStart !== box.selectionEnd) return
   const offset = box.selectionStart
   if (!manual && !/[\w$.:@< /-]/.test(box.value.charAt(offset - 1))) return
   if (!manual && box.value[offset - 1] === ' ' && !/<[\w.-]+\s[^<>]*$/.test(box.value.slice(0, offset))) return
   const version = generation
   const value = box.value
   timer = setTimeout(async () => {
-    const matches = await props.complete(props.path, offset)
+    const matches = await props.complete?.(props.path, offset) ?? []
     if (version !== generation || document.activeElement !== box || box.value !== value ||
         box.selectionStart !== offset || box.selectionEnd !== offset || !matches.length) return
     anchor = offset
@@ -177,19 +179,19 @@ defineExpose({ focus: () => input.value?.focus(), selectRange })
 </script>
 
 <template>
-  <div id="editor-panel" role="tabpanel" :aria-label="path" class="code-area">
+  <div :id="elementId('editor-panel')" :role="instanceId ? 'group' : 'tabpanel'" :aria-label="path" class="code-area">
     <div class="gutter" aria-hidden="true"><pre ref="gutter">{{ numbers }}</pre></div>
     <div class="edit-surface">
       <pre ref="paint" aria-hidden="true" class="paint"><template v-for="(line, i) in decorated" :key="i"><span v-for="token in line" :key="token.offset" :class="{ issue: token.marked }" :style="{ color: token.color }">{{ token.content }}</span>{{ i + 1 < lines!.length ? '\n' : '' }}</template></pre>
-      <textarea id="source" ref="input" v-model="source" :class="{ colored: lines }" :aria-label="path"
-        :aria-controls="items.length ? 'source-suggestions' : undefined"
-        :aria-activedescendant="items.length ? 'source-option-' + selected : undefined" aria-autocomplete="list"
+      <textarea :id="elementId('source')" ref="input" v-model="source" :class="{ colored: lines }" :aria-label="path"
+        :aria-controls="items.length ? elementId('source-suggestions') : undefined"
+        :aria-activedescendant="items.length ? elementId('source-option-' + selected) : undefined" aria-autocomplete="list"
         aria-keyshortcuts="Control+Space Control+S Meta+S" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off" @scroll="syncScroll" @input="onInput"
         @keydown="keydown" @blur="dismiss" @pointerdown="dismiss" @compositionstart="dismiss"></textarea>
       <pre ref="measure" class="measure" aria-hidden="true"></pre>
-      <ul v-if="items.length" ref="list" id="source-suggestions" role="listbox" aria-label="Code suggestions"
+      <ul v-if="items.length" ref="list" :id="elementId('source-suggestions')" role="listbox" aria-label="Code suggestions"
         class="suggestions" :style="popup" @mousedown.prevent>
-        <li v-for="(item, i) in items" :id="'source-option-' + i" :key="i" role="option"
+        <li v-for="(item, i) in items" :id="elementId('source-option-' + i)" :key="i" role="option"
           :aria-selected="selected === i" @click="accept(i)">
           <span>{{ item.label }}</span><small>{{ item.kind }}</small>
         </li>
@@ -199,24 +201,24 @@ defineExpose({ focus: () => input.value?.focus(), selectRange })
 </template>
 
 <style scoped>
-.code-area { flex: 1; min-height: 0; display: flex; background: #16191e; }
-pre, textarea { margin: 0; font: .875rem/1.7 var(--mono); tab-size: 2; font-variant-ligatures: none; white-space: pre; }
-.gutter { min-width: 42px; overflow: hidden; color: #858a92; text-align: right; user-select: none; }
+.code-area { flex: 1; min-height: 0; display: flex; background: var(--gontainer-editor, light-dark(#fff, #16191e)); }
+pre, textarea { box-sizing: border-box; margin: 0; font: .875rem/1.7 var(--gontainer-font-mono, var(--mono, ui-monospace, monospace)); tab-size: 2; font-variant-ligatures: none; white-space: pre; }
+.gutter { min-width: 42px; overflow: hidden; color: var(--gontainer-muted, light-dark(#605e68, #bdbbc8)); text-align: right; user-select: none; }
 .gutter pre { padding: 17px 12px; }
 .edit-surface { flex: 1; min-width: 0; position: relative; overflow: hidden; }
 .paint, textarea { position: absolute; top: 0; left: 0; padding: 17px 16px 17px 4px; }
 .paint .issue { text-decoration: underline wavy #ff9f93; text-underline-offset: .2em; }
-.paint { width: max-content; color: #d4d4d4; pointer-events: none; user-select: none; }
-textarea { width: 100%; height: 100%; resize: none; border: 0; background: transparent; color: #d4d4d4; caret-color: #fff; color-scheme: dark; }
+.paint { width: max-content; color: var(--gontainer-text, light-dark(#25252c, #eeedf4)); pointer-events: none; user-select: none; }
+textarea { width: 100%; height: 100%; resize: none; border: 0; background: transparent; color: var(--gontainer-text, light-dark(#25252c, #eeedf4)); caret-color: var(--gontainer-text, light-dark(#25252c, #eeedf4)); color-scheme: inherit; }
 textarea.colored { color: transparent; }
-textarea::selection { background: #264f78; color: white; }
+textarea::selection { background: Highlight; color: HighlightText; }
 .measure { position: absolute; width: max-content; visibility: hidden; pointer-events: none; }
-.suggestions { position: absolute; z-index: 2; width: max-content; min-width: min(15rem, 100%); max-width: 100%; max-height: min(13rem, 90%); overflow: auto; margin: 0; padding: 3px; list-style: none; color: #e5e4ec; background: #23252c; border: 1px solid #52545f; border-radius: 5px; box-shadow: 0 4px 12px #0005; }
-.suggestions li { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 3px 7px; cursor: pointer; font: .82rem/1.5 var(--mono); }
-.suggestions li[aria-selected="true"] { background: #494062; color: white; }
+.suggestions { position: absolute; z-index: 2; width: max-content; min-width: min(15rem, 100%); max-width: 100%; max-height: min(13rem, 90%); overflow: auto; margin: 0; padding: 3px; list-style: none; color: var(--gontainer-text, light-dark(#25252c, #eeedf4)); background: var(--gontainer-surface, light-dark(#fff, #202128)); border: 1px solid var(--gontainer-border, light-dark(#d5d4dd, #43444e)); border-radius: 5px; box-shadow: 0 4px 12px #0005; }
+.suggestions li { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 3px 7px; cursor: pointer; font: .82rem/1.5 var(--gontainer-font-mono, var(--mono, ui-monospace, monospace)); }
+.suggestions li[aria-selected="true"] { background: var(--selected, light-dark(#ede6f8, #493e5e)); color: var(--gontainer-text, light-dark(#25252c, #eeedf4)); }
 .suggestions li:hover { outline: 1px solid #796a92; }
 .suggestions li span { overflow: hidden; text-overflow: ellipsis; }
-.suggestions small { color: #c1bdce; }
+.suggestions small { color: var(--gontainer-muted, light-dark(#605e68, #bdbbc8)); }
 @media (forced-colors: active) {
   .paint { display: none; }
   textarea.colored { color: CanvasText; caret-color: auto; }

@@ -7,6 +7,8 @@
 <p align="center">An embeddable Vue 3 and TypeScript playground that runs entirely in the browser.</p>
 
 <p align="center">
+  <a href="https://t0miii.github.io/GONtainer/">Live playground</a> ·
+  <a href="https://t0miii.github.io/GONtainer/docs/">Component demo</a> ·
   <a href="#open-the-full-editor-in-your-vue-app">Embed the editor</a> ·
   <a href="#configure-the-playground-layout">Workspace controls</a> ·
   <a href="#runtime-api">Use the SDK</a> ·
@@ -31,6 +33,135 @@ npm install gontainer
 ```
 
 For local development, run `npm ci` and `npm pack` in the GONtainer checkout and install the generated `.tgz` by path in your host app.
+
+### Embed an editor with file navigation
+
+Use `GontainerWorkspace` from `gontainer/editor` to get the playground's collapsible file explorer, closable tabs, and source editor together. Pass the sandbox that your page uses to build the preview. The workspace discovers mounted files, opens files from the sidebar, and keeps edits when tabs close. Run and Format appear beside the file tabs. Register fork and share handlers to add those actions. On narrow editor columns, Run stays visible and the other actions move into **More editor actions**. The default editor-only layout emits `run` for the host to build its preview.
+
+```vue
+<script setup lang="ts">
+import { GontainerWorkspace } from 'gontainer/editor'
+import 'gontainer/editor.css'
+import type { VueSandbox } from 'gontainer'
+
+defineProps<{ sandbox: VueSandbox }>()
+const emit = defineEmits<{ run: [] }>()
+</script>
+
+<template>
+  <GontainerWorkspace :sandbox="sandbox"
+    :initial-open-paths="['/src/App.vue', '/src/TextInput.vue']"
+    @run="emit('run')" />
+</template>
+```
+
+Mount the component after the sandbox is ready. The first initial tab is active. The default opens `/src/App.vue` when available. `theme`, `change`, and `run` work as on the standalone editor below. Put the example's CSS in the mounted Vue component's plain `<style>` block so the build includes it in the isolated preview.
+
+For a custom layout, import the same navigation components separately from `gontainer/editor`:
+
+| Component | Props | Events |
+| --- | --- | --- |
+| `GontainerFileExplorer` | `paths` (project file paths), `activePath`, optional `creatable` to show the new-file button | `open(path)`, `create()` |
+| `GontainerFileTabs` | `paths` (open tabs in order), `activePath`, optional `panelId` for the controlled editor panel | `open(path)`, `close(path)` |
+
+### Configure the workspace and reuse its parts
+
+For a self-contained example, select the panels you need. With a preview or build log enabled, the workspace builds the sandbox on Run and emits `built(result)`. The preview keeps the last successful build if compilation fails. With the default editor-only layout, connect `@run` to the host's existing build handler.
+
+```vue
+<GontainerWorkspace
+  :sandbox="project"
+  :panels="['editor', 'preview', 'problems', 'terminal', 'log']"
+  :actions="['run', 'format', 'fork', 'share']"
+  @fork="forkExample"
+  @share="shareExample"
+  theme="dark"
+/>
+```
+
+| Workspace option | Behavior |
+| --- | --- |
+| `panels` | Select `editor`, `preview`, `terminal`, `log`, and `problems`. Defaults to `['editor']`. |
+| `actions`, `toolbar` | Choose which actions appear, or hide the toolbar. Fork and Share appear when the host supplies their handlers. |
+| `explorer`, `fileTabs`, `initialOpenPaths` | Start the explorer expanded or collapsed, show or hide tabs, and choose the initial files. The workspace ref exposes `openFile(path)`, `closeFile(path)`, and `run()`. |
+| `creatable`, `shortcuts` | Show the new-file control and keyboard shortcut reference. Both default to true. |
+| `highlight`, `completions` | Toggle syntax highlighting and completion suggestions independently. Both default to true. |
+| `theme`, `initialEditorPercent` | Select light, dark or system colors, and set the initial split percentage (20–80, default 50). Set `--gontainer-work-height` for a custom row height. |
+| `onFork`, `onShare` | Host callbacks receive a detached project snapshot. Listen to `shared(url)` or `error(message)` for feedback. |
+
+### Host-managed forks and sharing
+
+Both `GontainerWorkspace` and `GontainerToolbar` accept `@fork` and `@share` listeners (equivalently, `:on-fork` and `:on-share` callback props). Each click supplies a fresh `ProjectSnapshot` containing all mounted file contents and installed package versions. The host chooses how to persist it, who may access it, the identifier format, and the URL. Fork handles opening the copy. Share can return a URL for GONtainer's copy-link dialog, or return nothing and present its own UI. A rejected promise reports an action error.
+
+For example, a Nuxt app can use its own server route for both actions:
+
+```ts
+import type { ProjectSnapshot } from 'gontainer/snapshot'
+
+async function shareExample(snapshot: ProjectSnapshot) {
+  const { id } = await $fetch<{ id: string }>('/api/forks', { method: 'POST', body: snapshot })
+  return new URL('/forks/' + encodeURIComponent(id), location.origin).href
+}
+async function forkExample(snapshot: ProjectSnapshot) {
+  await navigateTo(await shareExample(snapshot), { external: true })
+}
+```
+
+Wire the callbacks to the same sandbox the reader is editing.
+
+```vue
+<GontainerWorkspace :sandbox="sandbox" @fork="forkExample" @share="shareExample" />
+```
+
+On the receiving page, fetch the saved data from your application and pass the restored sandbox into the workspace. Assign the new instance after restoration succeeds so a failed load preserves the user's current session.
+
+```ts
+const { restoreProject } = await import('gontainer')
+const data = await $fetch('/api/forks/' + encodeURIComponent(id))
+project.value = await restoreProject(data)
+```
+
+SQLite and PostgreSQL can store the same JSON payload. Database drivers, schema, credentials, limits and migrations belong in the host app. A server handler can import `parseSnapshot` from `gontainer/snapshot` to validate the payload without loading Vue or the compiler. To migrate an existing embedded workspace, replace `playground-url` and `snapshot-endpoint` with the two handlers above. The standalone demo still reads its existing fragment links.
+
+Import the following independent exports from `gontainer/editor` and their styles from `gontainer/editor.css` to build your own layout:
+
+| Export | Host integration |
+| --- | --- |
+| `GontainerToolbar` | Pass `sandbox`, `activePath`, and optionally `actions`, `onFork`, and `onShare`. Listen to `run` to build. |
+| `useGontainerBuild(() => sandbox)` | Returns `run()`, reactive `preview` and `entries`. A failed run preserves the last working preview. |
+| `GontainerPreview`, `GontainerBuildLog` | Bind `:preview` and `:entries` from the build composable. The preview uses an opaque-origin iframe. |
+| `GontainerTerminal` | Pass `sandbox`. Supply `build: () => string` to connect its build command to your own preview and log. |
+| `GontainerProblems` | Pass `sandbox` for live Vue, TypeScript, and Oxlint diagnostics. Listen to `validated(issues)` or `select(issue)` and pass active-file issues to the editor's `problems` prop. |
+| `GontainerPaneDivider`, `GontainerShortcuts` | Bind the divider percentage with `v-model` between flex panes. Open the shortcut dialog through its ref's `open()` method. |
+| `createSourceFile(sandbox, name, insertInApp?)` | Create a Vue component or JS/TS module and receive its path asynchronously. |
+| `snapshotProject`, `parseSnapshot` | Capture or validate a snapshot. Use `restoreProject` from the browser SDK to restore files and installed packages. |
+
+### Embed just the source editor in Vue or Nuxt
+
+Use the named `GontainerEditor` export from `gontainer/editor` with Vue 3.5 or later. Import its scoped stylesheet once. Pass your existing sandbox and a mounted file path. The component reads the active file, writes edits directly to the sandbox, and uses the project's Vue, JavaScript and TypeScript files for completions. Your page owns the file picker, Run button and preview.
+
+```vue
+<script setup lang="ts">
+import { GontainerEditor } from 'gontainer/editor'
+import 'gontainer/editor.css'
+import type { VueSandbox } from 'gontainer'
+
+const props = defineProps<{ sandbox: VueSandbox; activePath: string }>()
+const emit = defineEmits<{ preview: [html: string]; error: [message: string] }>()
+function run() {
+  const result = props.sandbox.run('build')
+  if (result.ok) emit('preview', result.preview.srcdoc)
+  else emit('error', result.diagnostics.map(d => d.message).join('\n'))
+}
+</script>
+
+<template>
+  <GontainerEditor :sandbox="sandbox" :active-path="activePath" @run="run" />
+  <button @click="run">Run</button>
+</template>
+```
+
+Mount the component once your browser sandbox is available. Render successful output in an iframe with `sandbox="allow-scripts"`. Ctrl+S or Cmd+S emits `run`. To observe edits, listen to `change(path, contents)`. Switching the path reloads that file, and external writes to the active file update the editor. Set `theme="light"` or `theme="dark"` to match the host; the default follows the system. The editor inherits the host's `--gontainer-*` colors. Set the component's height in your page CSS to fit its layout. Completions use a bundled worker and require `worker-src blob:` if the host sets a restrictive Content Security Policy.
 
 ### Open the full editor in your Vue app
 
@@ -73,7 +204,7 @@ Open the Local URL printed by Vite. After installation, `npm run dev` is the onl
 
 ## Embed in another application
 
-The [text input documentation demo](./docs/) shows a live Vue component and its highlighted source. Its **Playground** tab starts an independent GONtainer project with the same component in `/src/App.vue`. Switching back to **Code** keeps the editing session open. A new page load starts from the published example. Visit `/docs/` on the running demo or follow **Component docs** in the playground.
+The [text input documentation demo](https://t0miii.github.io/GONtainer/docs/) shows a live Vue component and its highlighted source. Its **Playground** tab starts an independent GONtainer project with the same component in `/src/App.vue`. Switching back to **Code** keeps the editing session open. A new page load starts from the published example. Visit `/docs/` on the running demo or follow **Component docs** in the playground.
 
 Run `npm run build` and serve the **entire** `dist/` directory as static files, for example at `/gontainer/` on your site's origin. The full editor, terminal, and preview can be embedded in any HTML page.
 
@@ -81,6 +212,31 @@ Run `npm run build` and serve the **entire** `dist/` directory as static files, 
 <iframe src="/gontainer/" title="Vue playground"
         style="width: 100%; height: 800px; border: 0"></iframe>
 ```
+
+Inside an iframe, the playground automatically hides its masthead and introduction. Use `?embed=true` to preview this layout in a standalone tab or `?embed=false` to show the full page in a frame. Run stays on the editor toolbar. Format, Fork, and Share move into **More editor actions** as the editor column narrows. Hiding the editor moves the actions to the panel controls.
+
+### Match the host theme
+
+Set `?theme=light`, `?theme=dark`, or `?theme=system` (default). The Theme selector updates the workspace and syntax highlighting in place. The example inside the preview controls its own styles.
+
+For a same-origin embed, send a theme message on the iframe's load event and again whenever the host theme changes. Pass the resolved colors from the host element so scoped Nuxt UI variables work across the iframe boundary. This updates an open editing session without navigating the frame.
+
+```ts
+function syncTheme(frame: HTMLIFrameElement, mode: 'light' | 'dark') {
+  const host = getComputedStyle(frame)
+  frame.contentWindow?.postMessage({
+    type: 'gontainer:theme',
+    mode,
+    colors: {
+      accent: host.getPropertyValue('--ui-primary').trim(),
+      background: host.getPropertyValue('--ui-bg').trim(),
+      text: host.getPropertyValue('--ui-text').trim(),
+    },
+  }, location.origin)
+}
+```
+
+Color keys map to CSS properties inside the playground, for example `accent` sets `--gontainer-accent`. Supported keys are `background`, `surface`, `editor`, `toolbar`, `text`, `muted`, `border`, `accent`, and `on-accent` (the Run button label). Send `null` for a color to restore its default.
 
 For your own editor or UI, import the browser SDK from the same directory. Each call creates an independent filesystem and package store. Build again after changing a file. Replace the preview only after a successful build to preserve the running app on compilation errors.
 
@@ -227,12 +383,12 @@ Each [GitHub Release](https://github.com/T0miii/GONtainer/releases) has a versio
 3. Open [Release GONtainer](https://github.com/T0miii/GONtainer/actions/workflows/publish.yml), choose **Run workflow** on `master`, and follow the npm and GitHub jobs. Both use archives from one build. The GitHub job creates the scoped package and tagged release independently of npm approval.
 4. Check `npm view gontainer@latest version` and the repository’s **Releases** and **Packages** sections. If one destination failed, fix its configuration and choose **Re-run failed jobs** on the original run to reuse the same build. The publish steps check the checksum of any existing package version before accepting it as complete.
 
-### Share a reproduction
+### Share a reproduction from the standalone playground
 
 Open the playground in a documentation example and choose **Fork** to open an independent copy in a new tab. Edit its files, run the example, then choose **Share → Copy link** and paste the link into a ticket. Each link captures the current files and installed package versions. Later edits need a new link. Preview interactions restart when the link opens, so include the steps to reproduce the interaction in the ticket.
 
 Fork keeps a private copy in the new tab. Share uploads an immutable snapshot (up to 512 KiB) and returns a short link such as `/#fork=2b60c985-be74-4cee-b3ff-141ded46de37`. Anyone with the link can read its files. Previous compressed links still open. Installed packages are fetched again when a recipient opens the link.
 
-**Hosting short links.** The Vite dev and preview servers include the snapshot API and store snapshots in the ignored `.gontainer-snapshots/` directory. Links created on localhost work on the same machine. To share across devices, use a publicly reachable playground and snapshot service.
+**Hosting short links.** The standalone demo’s Vite dev and preview servers include an example snapshot API and store snapshots in the ignored `.gontainer-snapshots/` directory. Links created on localhost work on the same machine. To share across devices, use a publicly reachable playground and snapshot service.
 
-For GitHub Pages, run `npm run snapshots` on a Node host with persistent storage. Set `SNAPSHOT_DIR` to a persistent directory and `PLAYGROUND_ORIGIN` to the playground origin (for this repo, `https://t0miii.github.io`). The service listens on `127.0.0.1:8787` by default, configurable with `HOST` and `PORT`. Put it behind HTTPS with request rate limits and a storage quota. Set the GitHub Actions repository variable `VITE_SNAPSHOT_API` to its full endpoint, such as `https://snapshots.example.com/api/forks`, then rerun the Pages workflow. For same-origin hosting, proxy `/api/forks` and its subpaths to the service. Back up the snapshot directory to keep ticket links working.
+For GitHub Pages, run `npm run snapshots` from the demo repository on a Node host with persistent storage. Set `SNAPSHOT_DIR` to a persistent directory and `PLAYGROUND_ORIGIN` to the playground origin (for this repo, `https://t0miii.github.io`). The service listens on `127.0.0.1:8787` by default, configurable with `HOST` and `PORT`. Put it behind HTTPS with request rate limits and a storage quota. Set the GitHub Actions repository variable `VITE_SNAPSHOT_API` to its full endpoint, such as `https://snapshots.example.com/api/forks`, then rerun the Pages workflow. For same-origin hosting, proxy `/api/forks` and its subpaths to the service. Back up the snapshot directory to keep ticket links working.
