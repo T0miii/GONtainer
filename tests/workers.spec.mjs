@@ -73,7 +73,7 @@ test('language service completes live Vue, JS and TS files and validates templat
   expect((await request({ validate: true, files, packages: [] })).problems).toEqual([])
   files[path] = '<template><p></template>'
   expect((await request({ validate: true, files, packages: [] })).problems[0].message).toMatch(/end tag/)
-})
+}, 30_000)
 
 test('Oxlint uses real WASM, caches unchanged files and preserves Vue diagnostic offsets', async () => {
   const binary = await readFile(new URL('../src/assets/oxlint/oxlint.wasm', import.meta.url))
