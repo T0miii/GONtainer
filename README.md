@@ -8,6 +8,7 @@
   <a href="https://github.com/T0miii/GONtainer/actions/workflows/validation.yml"><img src="https://github.com/T0miii/GONtainer/actions/workflows/validation.yml/badge.svg?branch=master" alt="Validation status"></a>
   <a href="https://github.com/T0miii/GONtainer/actions/workflows/security.yml"><img src="https://github.com/T0miii/GONtainer/actions/workflows/security.yml/badge.svg?branch=master" alt="Security status"></a>
   <a href="https://sonarcloud.io/dashboard?id=T0miii_GONtainer"><img src="https://sonarcloud.io/api/project_badges/measure?project=T0miii_GONtainer&amp;metric=alert_status" alt="SonarQube quality gate"></a>
+  <a href="https://sonarcloud.io/dashboard?id=T0miii_GONtainer"><img src="https://sonarcloud.io/api/project_badges/measure?project=T0miii_GONtainer&amp;metric=coverage" alt="SonarQube overall coverage"></a>
 </p>
 
 <p align="center">An embeddable Vue 3 and TypeScript playground that runs entirely in the browser.</p>
@@ -412,7 +413,7 @@ GONtainer has a [public SonarQube Cloud project](https://sonarcloud.io/dashboard
 3. Keep the **Sonar way** profiles and quality gate, and confirm the project's new-code definition. After merging the workflow, run **SonarQube Analysis** on `master` to establish the baseline. Subsequent pushes and same-repository pull requests targeting `master` trigger scans. Fork and Dependabot pull requests skip the secret-bearing job. The GitHub App supplies PR decoration when available on the organization's plan.
 4. Initially leave Sonar checks optional in the branch ruleset. Scan failures appear in Actions. To enforce the gate later, require the **SonarQube Cloud Quality Gate** check emitted by the GitHub App in the ruleset for `master`. Confirm the exact check name on an analyzed PR and account for fork PRs that skip analysis before requiring it.
 
-Node's test runner generates `coverage/lcov.info` from the snapshot API test. The editor tests exercise compiled workers and currently run separately in Validation. Once the first CI scan publishes a coverage measure, copy the official **Coverage** badge from the project's **Information → Badges** into the README beside the quality gate.
+Run `npm test` for the Vitest suite or `npm run test:coverage` for V8 coverage and the Sonar LCOV report (`coverage/lcov.info`). The coverage command enforces an 80% minimum for lines, branches, statements and functions. Tests exercise the Vue UI in jsdom, the compiler and editor workers, snapshot storage, and the bundled formatters. Validation also runs the existing regression tests against production-built workers. Sonar computes its overall percentage from covered lines and conditions across its analysis scope.
 
 ## License
 

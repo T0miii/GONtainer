@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { constants } from 'node:fs'
+import { mkdir, open, writeFile } from 'node:fs/promises'
+import { basename, dirname, join, resolve } from 'node:path'
 
 const limit = 512 * 1024
-const route = /^\/api\/forks(?:\/([a-f0-9-]{36}))?$/
+const route = /^\/api\/forks(?:\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}))?$/
 
 export function snapshotApi(directory, allowedOrigin) {
+  const root = resolve(directory)
   return async (req, res, next) => {
     const match = route.exec(req.url?.split('?')[0])
     if (!match) return next()
@@ -29,8 +31,15 @@ export function snapshotApi(directory, allowedOrigin) {
         return
       }
       if (req.method === 'GET' && match[1]) {
-        const snapshot = await readFile(join(directory, match[1]), 'utf8')
-        return reply(200, JSON.parse(snapshot))
+        const path = resolve(root, basename(match[1]))
+        if (dirname(path) !== root) return reply(404, { error: 'Snapshot not found.' })
+        // Open the validated leaf directly so a symlink cannot redirect a read on POSIX.
+        const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
+        try {
+          return reply(200, JSON.parse(await file.readFile('utf8')))
+        } finally {
+          await file.close()
+        }
       }
       if (req.method !== 'POST' || match[1]) return reply(405, { error: 'Unsupported method.' })
       if (req.headers['content-type']?.split(';')[0] !== 'application/json') return reply(415, { error: 'Expected JSON.' })
@@ -47,11 +56,11 @@ export function snapshotApi(directory, allowedOrigin) {
           !Array.isArray(project.packages) || project.packages.length > 128 ||
           !project.packages.every(spec => typeof spec === 'string')) return reply(400, { error: 'Invalid snapshot.' })
       const id = randomUUID()
-      await mkdir(directory, { recursive: true })
-      await writeFile(join(directory, id), JSON.stringify({ files: project.files, packages: project.packages }), { flag: 'wx' })
+      await mkdir(root, { recursive: true })
+      await writeFile(join(root, id), JSON.stringify({ files: project.files, packages: project.packages }), { flag: 'wx' })
       reply(201, { id })
     } catch (error) {
-      if (error.code === 'ENOENT') return reply(404, { error: 'Snapshot not found.' })
+      if (error.code === 'ENOENT' || error.code === 'ELOOP') return reply(404, { error: 'Snapshot not found.' })
       if (error instanceof SyntaxError) return reply(400, { error: 'Invalid JSON.' })
       reply(500, { error: 'Snapshot storage unavailable.' })
     }

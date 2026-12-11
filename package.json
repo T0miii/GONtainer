@@ -39,21 +39,27 @@
     "snapshots": "node scripts/snapshots/server.mjs",
     "build": "vue-tsc --noEmit && vite build && vite build --config vite.editor.config.ts && vue-tsc -p tsconfig.sdk.json",
     "prepack": "npm run build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
     "@bjorn3/browser_wasi_shim": "0.4.2",
+    "@testing-library/dom": "10.4.2",
     "@vitejs/plugin-vue": "6.0.10",
+    "@vitest/coverage-v8": "4.1.12",
     "@volar/language-core": "2.4.30",
     "@volar/typescript": "2.4.30",
     "@vue/language-core": "3.3.14",
     "@wasm-fmt/oxc_fmt": "0.2.10",
+    "jsdom": "26.1.0",
     "oxlint": "1.96.0",
     "prettier": "3.10.2",
     "shiki": "4.6.0",
     "sucrase": "3.35.1",
     "typescript": "5.9.3",
     "vite": "8.3.5",
+    "vitest": "4.1.12",
     "vue": "3.5.44",
     "vue-tsc": "3.3.14"
   },

@@ -3,7 +3,7 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 upstream=$(mktemp -d)
-curl -fsSL https://codeload.github.com/oxc-project/oxc/tar.gz/refs/tags/oxlint_v1.96.0 |
+curl --proto '=https' --proto-redir '=https' -fsSL https://codeload.github.com/oxc-project/oxc/tar.gz/refs/tags/oxlint_v1.96.0 |
   tar xz -C "$upstream" --strip-components=1
 cd "$upstream"
 mkdir -p crates/oxc_linter/src/bin

@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run build
         env:
           VITE_SNAPSHOT_API: ${{ vars.VITE_SNAPSHOT_API }}

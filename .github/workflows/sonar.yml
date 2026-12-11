@@ -34,15 +34,8 @@ jobs:
           package-manager-cache: false
       - name: Install locked dependencies for TypeScript analysis
         run: npm ci --ignore-scripts --no-audit
-      - name: Measure snapshot API coverage
-        run: |
-          mkdir -p coverage
-          node --test --experimental-test-coverage \
-            --test-coverage-include='scripts/snapshots/*.mjs' \
-            --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \
-            tests/snapshot-security.test.mjs
-          grep -Fxq 'SF:scripts/snapshots/store.mjs' coverage/lcov.info
+      - name: Test and measure project coverage
+        run: npm run test:coverage
       - name: Analyze with SonarQube Cloud
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:

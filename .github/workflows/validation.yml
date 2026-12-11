@@ -20,6 +20,9 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run build
       - run: node --test tests/editor-*.test.mjs
+      # Sonar runs the suite for trusted changes. Validate external PRs without secrets here.
+      - if: github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login == 'dependabot[bot]')
+        run: npm run test:coverage
