@@ -7,6 +7,7 @@
 <p align="center">
   <a href="https://github.com/T0miii/GONtainer/actions/workflows/validation.yml"><img src="https://github.com/T0miii/GONtainer/actions/workflows/validation.yml/badge.svg?branch=master" alt="Validation status"></a>
   <a href="https://github.com/T0miii/GONtainer/actions/workflows/security.yml"><img src="https://github.com/T0miii/GONtainer/actions/workflows/security.yml/badge.svg?branch=master" alt="Security status"></a>
+  <a href="https://sonarcloud.io/dashboard?id=T0miii_GONtainer"><img src="https://sonarcloud.io/api/project_badges/measure?project=T0miii_GONtainer&amp;metric=alert_status" alt="SonarQube quality gate"></a>
 </p>
 
 <p align="center">An embeddable Vue 3 and TypeScript playground that runs entirely in the browser.</p>
@@ -401,6 +402,17 @@ For GitHub Pages, run `npm run snapshots` from the demo repository on a Node hos
 ## Repository checks
 
 Validation type-checks and builds the library and runs the editor tests against the bundled workers. Security tests the standalone snapshot API and audits the lockfile, including development dependencies. High and critical npm advisories fail the check. Both workflows run on pull requests and pushes to master. The security workflow also runs weekly.
+
+### SonarQube Cloud
+
+GONtainer has a [public SonarQube Cloud project](https://sonarcloud.io/dashboard?id=T0miii_GONtainer) in organization `t0miii`. The dashboard tracks security vulnerabilities, hotspots for review, maintainability and coverage.
+
+1. In SonarQube Cloud, connect the GitHub organization, grant the SonarQube Cloud GitHub App access to this repository, and select **Analyze new project** to import it if needed. Use the existing public project key `T0miii_GONtainer` and the free offering for public repositories. [Sonar plans](https://docs.sonarsource.com/sonarqube-cloud/administering-sonarcloud/managing-subscription/subscription-plans)
+2. Choose GitHub Actions as the analysis method and turn off **Automatic Analysis** under **Administration → Analysis Method**. Create a token with **Execute Analysis** access for this project. Save it only as the GitHub Actions repository secret `SONAR_TOKEN` under **Settings → Secrets and variables → Actions**.
+3. Keep the **Sonar way** profiles and quality gate, and confirm the project's new-code definition. After merging the workflow, run **SonarQube Analysis** on `master` to establish the baseline. Subsequent pushes and same-repository pull requests targeting `master` trigger scans. Fork and Dependabot pull requests skip the secret-bearing job. The GitHub App supplies PR decoration when available on the organization's plan.
+4. Initially leave Sonar checks optional in the branch ruleset. Scan failures appear in Actions. To enforce the gate later, require the **SonarQube Cloud Quality Gate** check emitted by the GitHub App in the ruleset for `master`. Confirm the exact check name on an analyzed PR and account for fork PRs that skip analysis before requiring it.
+
+Node's test runner generates `coverage/lcov.info` from the snapshot API test. The editor tests exercise compiled workers and currently run separately in Validation. Once the first CI scan publishes a coverage measure, copy the official **Coverage** badge from the project's **Information → Badges** into the README beside the quality gate.
 
 ## License
 

@@ -3,3 +3,5 @@ dist/
 gontainer-*.tgz
 
 .gontainer-snapshots/
+coverage/
+.scannerwork/
